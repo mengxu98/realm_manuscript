@@ -399,8 +399,8 @@ def build_fig2(res_root: Path, out_dir: Path) -> None:
         ax.set_yticks([0.20, 0.30, 0.40, 0.50, 0.60, 0.70])
         ax.tick_params(labelsize=5.6)
         ax.set_xlabel("Expression-edge AUROC", fontsize=6.2)
-        ax.set_ylabel("Auto Macro-F1 (G5)", fontsize=6.2)
-        ax.set_title("Cross-platform trajectory (6 cohorts, unified G5)", pad=6, fontsize=6.7)
+        ax.set_ylabel("Auto Macro-F1", fontsize=6.2)
+        ax.set_title("Cross-platform trajectory (6 cohorts)", pad=6, fontsize=6.7)
         ax.grid(True, linestyle="-", alpha=0.8)
         ax.set_axisbelow(True)
         stage_handles = [

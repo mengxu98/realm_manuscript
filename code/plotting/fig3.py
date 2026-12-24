@@ -325,8 +325,8 @@ def build_fig3(res_root: Path, out_dir: Path) -> None:
         external = ["Initial", "PCA", "GraphPCA", "BANKSY_0.2", "BANKSY_0.8", "CellCharter", "Tessera"]
         fig, (ax3, ax4) = plt.subplots(1, 2, figsize=(7.25, 1.08), gridspec_kw={"wspace": 0.62})
         for ax_f, rule, ttl, show_y in [
-            (ax3, "split0.05", "Component IoU (matched split entropy, G5)", True),
-            (ax4, "cut0.02", "Component IoU (matched false-cut rate, G5)", False),
+            (ax3, "split0.05", "Component IoU (matched split entropy)", True),
+            (ax4, "cut0.02", "Component IoU (matched false-cut rate)", False),
         ]:
             frame = st_df[(st_df.rule == rule) & (st_df.metric == "island_iou")].set_index("other").loc[external]
             ys = np.arange(len(external))[::-1]

@@ -61,12 +61,12 @@ def build_structure(res_dir: Path, out_dir: Path) -> None:
 
         fig, ax1 = plt.subplots(figsize=(3.55, 2.05))
         f1 = data[(data.rule == "count") & (data.metric == "split")].set_index("other").loc[controls]
-        draw_track(ax1, f1, controls, 1.0, "+.2f", (-0.65, 0.35), [-0.6, -0.3, 0.0, 0.3], "Split entropy (matched K, G5)", "Change in split entropy (nats)", True)
+        draw_track(ax1, f1, controls, 1.0, "+.2f", (-0.65, 0.35), [-0.6, -0.3, 0.0, 0.3], "Split entropy (matched K)", "Change in split entropy (nats)", True)
         p_a = save_panel(fig, tmp / "s9_a.pdf")
 
         fig, ax2 = plt.subplots(figsize=(2.90, 2.05))
         f2 = data[(data.rule == "count") & (data.metric == "false_cut")].set_index("other").loc[controls]
-        draw_track(ax2, f2, controls, 100.0, "+.1f", (-42.0, 10.0), [-40, -30, -20, -10, 0, 10], "Within-class cuts (matched K, G5)", "Change in false cuts (pp)", False)
+        draw_track(ax2, f2, controls, 100.0, "+.1f", (-42.0, 10.0), [-40, -30, -20, -10, 0, 10], "Within-class cuts (matched K)", "Change in false cuts (pp)", False)
         p_b = save_panel(fig, tmp / "s9_b.pdf")
 
         h1, [(xa, wa), (xb, wb)] = layout_equal_height_row([p_a, p_b], x_left=5.5, x_right=180.5, gap_col=8.0)

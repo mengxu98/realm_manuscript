@@ -88,7 +88,7 @@ def build_figs7(res_root: Path, out_dir: Path) -> None:
         ax.get_yticklabels()[0].set_color(BLUE_MAIN)
         ax.set_xlim(0.0, 0.180)
         ax.set_ylim(-0.6, len(c_ord) - 0.4)
-        ax.set_xlabel("Held-out marker $R^2$ (G5)")
+        ax.set_xlabel("Held-out marker $R^2$")
         ax.set_title("cSCC same-clusterer matched-K (4 patients)", fontsize=6.5, pad=6)
         ax.grid(axis="x", linestyle="-", alpha=0.8)
         ax.set_axisbelow(True)

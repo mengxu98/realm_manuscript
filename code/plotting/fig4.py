@@ -213,7 +213,7 @@ def build_fig4(res_root: Path, out_dir: Path) -> None:
         ax1.set_ylim(-0.6, len(m_ord) - 0.4)
         ax1.tick_params(axis="y", length=0)
         ax1.spines["left"].set_visible(False)
-        ax1.set_xlabel("Auto Macro-F1 (G5)")
+        ax1.set_xlabel("Auto Macro-F1")
         ax1.set_title("Cross-imaging performance\n(Xenium vs STARmap)", pad=6, fontsize=6.6)
         ax1.grid(axis="x", linestyle="-", alpha=0.8)
         ax1.grid(axis="y", linestyle="-", alpha=0.45)

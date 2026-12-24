@@ -239,7 +239,7 @@ def build_figs3(res_root: Path, out_dir: Path) -> None:
         for ax, (head, metric, ylab, ttl) in zip(
             (ax1, ax2),
             [
-                ("auto_leiden", "macro", "Donor Macro-F1", "Non-cal. 10 donors (Auto Leiden, G5)"),
+                ("auto_leiden", "macro", "Donor Macro-F1", "Non-cal. 10 donors (Auto Leiden)"),
                 ("gmm_oracle_k", "macro", "Donor Macro-F1", "Non-cal. 10 donors (GMM oracle-K)"),
             ],
         ):
