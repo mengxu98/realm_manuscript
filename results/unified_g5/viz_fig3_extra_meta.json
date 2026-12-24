@@ -1,0 +1,30 @@
+{
+  "DLPFC_151673__REALM__gmm": {
+    "median_seed": 19,
+    "mean_f1": 0.47803891770611606,
+    "sd_f1": 0.025419431557922516
+  },
+  "DLPFC_151673__Initial__gmm": {
+    "median_seed": 11,
+    "mean_f1": 0.4275762535007064,
+    "sd_f1": 0.04535413316012002
+  },
+  "HBRC1__kw": {
+    "ERBB2": {
+      "H": 726.3728702077663,
+      "pval": 4.4326762168319175e-145
+    },
+    "CD74": {
+      "H": 1996.4819399293594,
+      "pval": 0.0
+    },
+    "FASN": {
+      "H": 1241.495039816256,
+      "pval": 1.991389510721071e-255
+    }
+  },
+  "HBRC1__kw_protocol": "auto_leiden",
+  "HBRC1__kw_n_clusters": 16,
+  "HER2_H1__auto_marker_protocol": "auto_leiden",
+  "HER2_H1__auto_n_clusters": 9
+}

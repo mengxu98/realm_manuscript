@@ -1,0 +1,3 @@
+dataset	tier	modality	donor_id	slice_id	n_obs	n_vars	n_hvg	n_stavag_heldout	n_domains	contiguous_domains	path
+xenium_human_breast	tier3_blind_singlecell_tumor	spatial_xenium_imaging	Xenium_Rep1	xenium_rep1_tumor_roi	5975	312	156	156	11	False	processed/tier3_ext_xenium_breast/xenium_rep1_tumor_roi.h5ad
+xenium_human_breast	tier3_blind_singlecell_tumor	spatial_xenium_imaging	Xenium_Rep2	xenium_rep2_tumor_roi	4787	310	155	155	12	False	processed/tier3_ext_xenium_breast/xenium_rep2_tumor_roi.h5ad

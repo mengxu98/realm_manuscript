@@ -1,0 +1,3 @@
+cohort	n_obs	d_pca	k_eff	n_queries	ann_wall_s	recall_at_k
+Xenium_Rep1_WS	158030	30	15	2000	2.4347936660051346	0.8324333333333334
+Xenium_Rep2_WS	114483	30	15	2000	1.8310052007436752	0.8617

@@ -1,0 +1,33 @@
+{
+  "paul15__domains": [
+    "10GMP",
+    "11DC",
+    "12Baso",
+    "13Baso",
+    "14Mo",
+    "15Mo",
+    "16Neu",
+    "17Neu",
+    "18Eos",
+    "19Lymph",
+    "1Ery",
+    "2Ery",
+    "3Ery",
+    "4Ery",
+    "5Ery",
+    "6Ery",
+    "7MEP",
+    "8Mk",
+    "9GMP"
+  ],
+  "pbmc3k__domains": [
+    "B cells",
+    "CD14+ Monocytes",
+    "CD4 T cells",
+    "CD8 T cells",
+    "Dendritic cells",
+    "FCGR3A+ Monocytes",
+    "Megakaryocytes",
+    "NK cells"
+  ]
+}

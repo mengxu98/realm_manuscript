@@ -1,0 +1,23 @@
+frozen_from: phase2_ablation_v2
+tier1_dev_only: true
+variant: A4_FullClosedLoop
+parameters:
+  d: 20
+  k_spat: 6
+  k_expr: 15
+  omega: 0.6
+  lam: 3.5
+  gamma: 0.08
+  beta: 0.5
+  tilde_eta_s: 3.0
+  tilde_eta_e: 1.5
+  tilde_tau: 0.5
+  macro_resolution: 1.5
+  subspace_rank: 3
+  max_iters: 8
+  energy_tol: 1.0e-4
+  subspace_tol: 1.0e-3
+  cg_tol: 1.0e-6
+scrna_override:
+  omega: 0.0
+  coords: null

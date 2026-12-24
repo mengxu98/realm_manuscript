@@ -1,0 +1,118 @@
+protocol_version: "phase0_v1_aris_locked"
+date_frozen: "2026-12-07"
+random_seeds: [11, 19, 29, 41, 53]
+
+preprocessing:
+  min_genes_per_spot: 10
+  min_cells_per_gene: 3
+  target_sum: 10000.0
+  log1p: true
+  n_hvg: 2000
+  hvg_flavor: "seurat_v3_or_seurat_fallback"
+  pca_n_comps: 50
+  stavag_heldout_genes:
+    mode: "disjoint_non_hvg"
+    max_genes: 2000
+    selection: "top_non_hvg_by_expression_variance_excluding_all_hvg"
+
+graph_support:
+  spatial:
+    k_spatial: 6
+    k_expression: 15
+    support_mode: "union_symmetric_positive"
+    omega_default: 0.5
+  scrna:
+    k_spatial: 0
+    k_expression: 15
+    support_mode: "expression_knn_symmetric_positive"
+    omega_default: 0.0
+
+clustering_heads:
+  primary_estimated_k:
+    method: "leiden"
+    n_neighbors: 15
+    resolution_grid: [0.2, 0.4, 0.6, 0.8, 1.0, 1.2]
+    selection_criterion: "silhouette_on_embedding_unsupervised"
+  upper_bound_oracle_k:
+    method: "gmm_full_or_diag_fallback"
+    covariance_type: "diag"
+    n_init: 5
+
+metrics:
+  primary_spatial:
+    - "macro_f1"
+    - "balanced_accuracy"
+    - "ari"
+    - "ami"
+    - "thin_domain_mean_f1"
+    - "thin_domain_mean_iou"
+    - "boundary_f1_hop0"
+    - "boundary_f1_hop1"
+  contiguous_only_spatial:
+    - "pas"
+  frozen_graph_diagnostic:
+    - "frozen_ref_cross_boundary_ap"
+    - "frozen_ref_cross_boundary_ap_null_mean"
+    - "frozen_ref_cross_boundary_ap_delta"
+  primary_scrna:
+    - "macro_f1"
+    - "balanced_accuracy"
+    - "ari"
+    - "ami"
+    - "silhouette_cosine"
+  unsupervised_geometric_diagnostic:
+    - "mcr2_delta_r"
+    - "mcr2_eps2"
+  mcr2_eps2: 0.5
+  thin_domain_fraction_threshold: 0.12
+  bootstrap_resamples: 2000
+  bootstrap_unit: "donor_or_independent_slice"
+
+tiers:
+  tier1_dev:
+    spatial:
+      - name: "maynard_dlpfc_dev_Br5292"
+        donors: ["Br5292"]
+        slices: ["151507", "151508", "151509", "151510"]
+        contiguous_domains: true
+      - name: "hbrc1_visium_dev"
+        donors: ["HBRC1"]
+        slices: ["V1_Breast_Cancer_Block_A_Section_1"]
+        contiguous_domains: false
+      - name: "synthetic_complex_manifold_dev"
+        donors: ["syn_dev_01", "syn_dev_02", "syn_dev_03"]
+        slices: ["syn_thin_curved", "syn_disjoint_niches", "syn_high_dropout"]
+        contiguous_domains: false
+  tier2_heldout_validation:
+    spatial:
+      - name: "maynard_dlpfc_val_Br5595_Br8100"
+        donors: ["Br5595", "Br8100"]
+        slices: ["151669", "151670", "151671", "151672", "151673", "151674", "151675", "151676"]
+        contiguous_domains: true
+      - name: "huukimyers_dlpfc_val"
+        donors: ["Br2720", "Br6432", "Br6522", "Br8667"]
+        contiguous_domains: true
+      - name: "merfish_hypothalamus_val"
+        donors: ["Animal_1", "Animal_2"]
+        contiguous_domains: false
+  tier3_locked_test_and_controls:
+    spatial_locked_test:
+      - name: "mouse_ssp_visium_locked"
+        donors: ["Mouse_1", "Mouse_2"]
+        slices: ["ST8059048", "ST8059049", "ST8059050", "ST8059051", "ST8059052"]
+        contiguous_domains: true
+      - name: "starmap_or_slideseq_locked"
+        donors: ["locked_external"]
+        contiguous_domains: false
+    no_regression_control:
+      - name: "synthetic_well_separated_control"
+        donors: ["syn_ctrl_01", "syn_ctrl_02"]
+        slices: ["syn_clean_blocks", "syn_clean_layers"]
+        contiguous_domains: true
+    scrna_secondary:
+      - name: "paul15_scrna_secondary"
+        donors: ["paul15_bone_marrow"]
+        contiguous_domains: false
+      - name: "gse168408_brain_snrna_secondary"
+        donors: ["gse168408_donors"]
+        contiguous_domains: false

@@ -1,0 +1,7 @@
+method	runs	monotone	cg_ok	max_cg	same_components	global_rejects	runs_with_edge_rejection
+CLARIM	140	140	140	9.999448654e-07	140	0	0
+CLARIM-Edge	140	140	140	9.999606483e-07	140	0	13
+CLARIM-EdgeBasis	140	140	140	9.9996513e-07	140	0	0
+CLARIM-Macro	140	140	140	9.999777194e-07	140	0	
+CLARIM-Open	140	140	140	9.989996897e-07	140	0	
+CLARIM-Raw	140	140	140	9.999563711e-07	140	0	0

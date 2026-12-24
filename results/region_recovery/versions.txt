@@ -1,0 +1,18 @@
+python (env 1) 3.10.12 | packaged by conda-forge | (main, Jun 23 2023, 22:40:32) [GCC 12.3.0]
+numpy 1.26.4
+scipy 1.15.3
+pandas 2.2.0
+scikit-learn 1.7.0
+anndata 0.11.4
+igraph 0.11.9
+leidenalg 0.10.2
+scanpy 1.11.3
+python (env 2) 3.10.1 | packaged by conda-forge | (main, Dec 22 2021, 01:39:36) [GCC 9.4.0]
+numpy 1.26.4
+scipy 1.15.3
+pandas 2.2.0
+scikit-learn 1.7.0
+anndata 0.11.4
+igraph 0.11.9
+leidenalg 0.10.2
+scanpy 1.11.3

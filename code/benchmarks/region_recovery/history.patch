@@ -1,0 +1,26 @@
+--- realm_fast.py
++++ observed.py
+@@ -1382,6 +1382,7 @@
+         "cg_iters": int(cg_it0 + cg_it1),
+     }]
+ 
++    Z_hist = [Z_cur.copy()] if return_edge_history else []
+     Ae_hist = [sparse.csr_matrix((we_cur.copy(), e_indices.copy(), e_indptr.copy()), shape=(n, n))] if return_edge_history else []
+     As_hist = (
+         [sparse.csr_matrix((ws_cur.copy(), s_indices.copy(), s_indptr.copy()), shape=(n, n))]
+@@ -1590,6 +1591,7 @@
+         Q_prev = Q_now
+ 
+         if return_edge_history:
++            Z_hist.append(Z_cur.copy())
+             Ae_hist.append(sparse.csr_matrix((we_cur.copy(), e_indices.copy(), e_indptr.copy()), shape=(n, n)))
+             if has_spatial and ws_cur is not None and s_indices is not None and s_indptr is not None:
+                 As_hist.append(sparse.csr_matrix((ws_cur.copy(), s_indices.copy(), s_indptr.copy()), shape=(n, n)))
+@@ -1613,6 +1615,7 @@
+         "W_g": W_gene_out,
+         "feature_basis": feature_basis,
+         "basis_space": "multiscale_feature" if used_multiscale else "gene",
++        "Z_history": Z_hist,
+         "A_e_history": Ae_hist if return_edge_history else None,
+         "A_s_history": As_hist if return_edge_history else None,
+         "trajectory": traj,

@@ -1,0 +1,2 @@
+section	n	features	load_s	embed_s	cluster_s	elapsed_s	embed_rss_mib	total_rss_mib	seed	resolution	k	k_true	macro	ari	split	merge	sha
+2	114483	156	0.5692097396	31.10712953	43.75734958	75.43368885	1409.140625	1409.140625	11	0.2	10	17	0.347167666	0.450653688	0.8355370211	0.9239605735	4fdc710181d63a22445f75cef8dace91a43806437f9fac3bf51009931ecc9e5d

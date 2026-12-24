@@ -1,0 +1,106 @@
+{
+  "HBRC1__domains": [
+    "DCIS/LCIS_1",
+    "DCIS/LCIS_2",
+    "DCIS/LCIS_3",
+    "DCIS/LCIS_4",
+    "DCIS/LCIS_5",
+    "Healthy_1",
+    "Healthy_2",
+    "IDC_1",
+    "IDC_2",
+    "IDC_3",
+    "IDC_4",
+    "IDC_5",
+    "IDC_6",
+    "IDC_7",
+    "Tumor_edge_1",
+    "Tumor_edge_2",
+    "Tumor_edge_3",
+    "Tumor_edge_4",
+    "Tumor_edge_5",
+    "Tumor_edge_6"
+  ],
+  "HBRC1__REALM": {
+    "median_seed": 29,
+    "median_f1": 0.549272223679004,
+    "mean_f1": 0.5398336544373247,
+    "sd_f1": 0.02581793232599031,
+    "mean_ari": 0.5706674075075533
+  },
+  "HBRC1__Initial": {
+    "median_seed": 11,
+    "median_f1": 0.48738622073883553,
+    "mean_f1": 0.47116004370662373,
+    "sd_f1": 0.03542650240597345,
+    "mean_ari": 0.4967746571069639
+  },
+  "HER2_H1__domains": [
+    "adipose tissue",
+    "breast glands",
+    "cancer in situ",
+    "connective tissue",
+    "immune infiltrate",
+    "invasive cancer"
+  ],
+  "HER2_H1__REALM": {
+    "median_seed": 29,
+    "median_f1": 0.5801277516949702,
+    "mean_f1": 0.6172649163645536,
+    "sd_f1": 0.07121202924879014,
+    "mean_ari": 0.46855715791574787
+  },
+  "HER2_H1__Initial": {
+    "median_seed": 11,
+    "median_f1": 0.6173640750236672,
+    "mean_f1": 0.6384560507320712,
+    "sd_f1": 0.038505824221193384,
+    "mean_ari": 0.44500663638121746
+  },
+  "DLPFC_151673__domains": [
+    "L1",
+    "L2",
+    "L3",
+    "L4",
+    "L5",
+    "L6",
+    "WM"
+  ],
+  "DLPFC_151673__REALM": {
+    "median_seed": 41,
+    "median_f1": 0.3713492991105798,
+    "mean_f1": 0.35470851234467415,
+    "sd_f1": 0.061071469132289745,
+    "mean_ari": 0.22227335753168548
+  },
+  "DLPFC_151673__Initial": {
+    "median_seed": 41,
+    "median_f1": 0.43240510738493326,
+    "mean_f1": 0.4387687131563827,
+    "sd_f1": 0.02038699581318888,
+    "mean_ari": 0.28685254893338485
+  },
+  "STARmap__domains": [
+    "CC",
+    "HPC",
+    "L1",
+    "L2/3",
+    "L4",
+    "L5",
+    "L6"
+  ],
+  "STARmap__REALM": {
+    "median_seed": 19,
+    "median_f1": 0.6744433148833876,
+    "mean_f1": 0.6787095764186952,
+    "sd_f1": 0.03685864101701914,
+    "mean_ari": 0.5432624934191144
+  },
+  "STARmap__Initial": {
+    "median_seed": 41,
+    "median_f1": 0.47082312931952647,
+    "mean_f1": 0.46287165402460123,
+    "sd_f1": 0.03114270284869283,
+    "mean_ari": 0.3362982392352487
+  }
+}

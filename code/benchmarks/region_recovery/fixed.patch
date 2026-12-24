@@ -1,0 +1,13 @@
+--- realm_fast.py
++++ fixed.py
+@@ -1258,8 +1258,8 @@
+             rho_mac = rho_scalar
+         base_e = med_e0 if b_mode == "med" else eta_e
+         base_s = med_s0 if b_mode == "med" else eta_s
+-        b_e = float(beta) * rho_scalar * base_e if update_edges else 0.0
+-        b_s = float(beta) * rho_scalar * base_s if (update_edges and has_spatial) else 0.0
++        b_e = float(beta) * rho_scalar * base_e
++        b_s = float(beta) * rho_scalar * base_s if has_spatial else 0.0
+ 
+         d2_buf = np.empty((n, k_mac), dtype=np.float64)
+         d2_gap = np.empty(n, dtype=np.float64)
