@@ -1,3 +1,4 @@
+import os
 import json
 import math
 import sys
@@ -177,7 +178,7 @@ def build_fig_s1(res_root: Path, out_dir: Path) -> None:
 def main() -> None:
     setup_arial()
     out_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "figures"
-    build_fig_s1(ROOT / "results", out_dir)
+    build_fig_s1(Path(os.environ.get("REALM_OUT_DIR", str(ROOT / "results"))), out_dir)
 
 
 if __name__ == "__main__":

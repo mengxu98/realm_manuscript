@@ -13,8 +13,9 @@ from matplotlib.colors import LinearSegmentedColormap
 from scipy.spatial import cKDTree
 
 base=Path(__file__).resolve().parents[3]
-d=base/"results/final_validation"
-reg=base/"results/region_recovery"
+res_root=Path(os.environ.get("REALM_OUT_DIR", str(base/"results")))
+d=res_root/"final_validation"
+reg=res_root/"region_recovery"
 out=Path(os.environ.get("REALM_FIG_OUT_DIR", str(base/"figures")))
 out.mkdir(parents=True, exist_ok=True)
 for f in Path("/System/Library/Fonts/Supplemental").glob("Arial*.ttf"):
@@ -271,10 +272,10 @@ def scaling():
     from style import BLUE_MAIN, GRAY_DARK, GRAY_MID, INK, MUTED, NAVY, ORANGE, PURPLE, RED, TEAL, save_panel, setup_arial
 
     setup_arial()
-    ms = pd.read_table(base / "results/unified_g5/part2_merfish_seqfish_g5.tsv")
-    wb_path = base / "results/unified_g5/whole_breakdown.tsv"
+    ms = pd.read_table(res_root / "unified_g5/part2_merfish_seqfish_g5.tsv")
+    wb_path = res_root / "unified_g5/whole_breakdown.tsv"
     w = pd.read_table(wb_path) if wb_path.exists() else pd.concat([read("whole1"), read("whole2")], ignore_index=True)
-    x = pd.read_table(base / "results/wholeslide_scaling/realm_scaling.tsv")
+    x = pd.read_table(res_root / "wholeslide_scaling/realm_scaling.tsv")
 
     m_styles = {
         "REALM": (BLUE_MAIN, "o", 42, "REALM (adaptive)"),

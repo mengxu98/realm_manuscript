@@ -1,3 +1,4 @@
+import os
 import math
 import sys
 import tempfile
@@ -95,4 +96,4 @@ def build_sensitivity_fig(res_root: Path, out_dir: Path) -> None:
 
 if __name__ == "__main__":
     out_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "figures"
-    build_sensitivity_fig(ROOT / "results", out_dir)
+    build_sensitivity_fig(Path(os.environ.get("REALM_OUT_DIR", str(ROOT / "results"))), out_dir)

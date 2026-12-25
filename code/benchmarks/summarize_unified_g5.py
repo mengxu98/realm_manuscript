@@ -1,3 +1,4 @@
+import os
 import sys
 from pathlib import Path
 import numpy as np
@@ -61,13 +62,17 @@ def summarize_all(uni_dir: Path, out_dir: Path) -> None:
                 df[c] = np.nan
         return df[cols_u]
 
-    res_root = ROOT / "results"
+    res_root = uni_dir.parent
+    def _resolve_aux(rel: str) -> Path:
+        cand = res_root / rel
+        return cand if cand.exists() else ROOT / "results" / rel
+
     ext_frames = [
-        _load_ext_g5(res_root / "graph_readout" / "partA_graphs.tsv", {"CellCharter_agg": "CellCharter"}),
-        _load_ext_g5(res_root / "graph_readout" / "GraphST_graphs.tsv"),
-        _load_ext_g5(res_root / "graph_readout" / "STAGATE_graphs.tsv"),
-        _load_ext_g5(res_root / "graph_readout" / "SEDR_graphs.tsv"),
-        _load_ext_g5(res_root / "tessera_comparison" / "tessera_26sections_default.tsv", {"Tessera_tile_max50_min5": "Tessera"}),
+        _load_ext_g5(_resolve_aux("graph_readout/partA_graphs.tsv"), {"CellCharter_agg": "CellCharter"}),
+        _load_ext_g5(_resolve_aux("graph_readout/GraphST_graphs.tsv")),
+        _load_ext_g5(_resolve_aux("graph_readout/STAGATE_graphs.tsv")),
+        _load_ext_g5(_resolve_aux("graph_readout/SEDR_graphs.tsv")),
+        _load_ext_g5(_resolve_aux("tessera_comparison/tessera_26sections_default.tsv"), {"Tessera_tile_max50_min5": "Tessera"}),
     ]
     ext_clean = pd.concat(ext_frames, ignore_index=True)
     for c in cols_u:
@@ -223,7 +228,7 @@ def summarize_all(uni_dir: Path, out_dir: Path) -> None:
 
     # 7. summary_tableS7_structure_g5.tsv (paired matched-count, matched-cut & matched-split contrasts on 10 non-cal donors)
     sc_nc = scan[scan["donor"].isin(NC10)].copy()
-    tess_scan_path = ROOT / "results" / "tessera_comparison" / "tessera_structure_scan.tsv"
+    tess_scan_path = _resolve_aux("tessera_comparison/tessera_structure_scan.tsv")
     if tess_scan_path.exists() and "Tessera" not in set(sc_nc["method"]):
         t_df = pd.read_table(tess_scan_path)
         t_df = t_df[t_df["donor"].isin(NC10)]
@@ -305,7 +310,32 @@ def summarize_all(uni_dir: Path, out_dir: Path) -> None:
     print(f"Generated all 8 summary tables in {out_dir}")
 
 
+def summarize_smoke(uni_dir: Path, out_dir: Path) -> None:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    p1 = pd.read_table(uni_dir / "part1_core_g5_scores.tsv")
+    pe = pd.read_table(uni_dir / "part1_core_edges.tsv")
+    agg = (
+        p1.groupby(["sample", "cohort", "method", "protocol"], as_index=False)[
+            ["k", "macro", "ari", "nmi", "strict12", "island_iou", "split", "false_cut"]
+        ]
+        .mean()
+    )
+    eagg = (
+        pe.groupby(["sample", "method"], as_index=False)[["auroc_e", "ce", "auroc_s", "mono", "cg_ok", "wall"]]
+        .mean()
+    )
+    merged = agg.merge(eagg, on=["sample", "method"], how="left")
+    merged.to_csv(out_dir / "summary_smoke.tsv", sep="\t", index=False)
+    print(f"Generated smoke summary ({len(merged)} rows) in {out_dir / 'summary_smoke.tsv'}")
+
+
 if __name__ == "__main__":
-    u = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "results" / "unified_g5"
-    o = Path(sys.argv[2]) if len(sys.argv) > 2 else u
-    summarize_all(u, o)
+    smoke_mode = "--smoke" in sys.argv
+    pos_args = [a for a in sys.argv[1:] if a != "--smoke"]
+    default_root = Path(os.environ.get("REALM_OUT_DIR", str(ROOT / "results")))
+    u = Path(pos_args[0]) if len(pos_args) > 0 else default_root / "unified_g5"
+    o = Path(pos_args[1]) if len(pos_args) > 1 else u
+    if smoke_mode:
+        summarize_smoke(u, o)
+    else:
+        summarize_all(u, o)

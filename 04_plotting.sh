@@ -9,9 +9,11 @@ if [[ "${1:-}" == "--archived" || "${1:-}" == "--all" ]]; then
   shift
 fi
 OUT_DIR="${1:-figures}"
+RESULTS_ROOT="${REALM_OUT_DIR:-$(pwd)/results}"
+export REALM_OUT_DIR="$RESULTS_ROOT"
 mkdir -p "$OUT_DIR"
 
-HIST_DIR="results/mechanism_biology/histology"
+HIST_DIR="$RESULTS_ROOT/mechanism_biology/histology"
 if [[ "$MODE" == "all" && ! -d "$HIST_DIR" ]]; then
   printf 'Missing excluded histology assets in %s (needed by fig2, fig3, figS3, figS5).\n' "$HIST_DIR" >&2
   printf 'Run "bash 04_plotting.sh --archived %s" to rebuild all figures computable from archived tables alone.\n' "$OUT_DIR" >&2

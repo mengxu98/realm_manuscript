@@ -1,3 +1,4 @@
+import os
 import math
 import sys
 import tempfile
@@ -87,4 +88,4 @@ def build_structure(res_dir: Path, out_dir: Path) -> None:
 
 if __name__ == "__main__":
     out_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "figures"
-    build_structure(ROOT / "results" / "structure", out_dir)
+    build_structure(Path(os.environ.get("REALM_OUT_DIR", str(ROOT / "results"))) / "structure", out_dir)
