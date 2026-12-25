@@ -4,6 +4,13 @@ Reproducible analysis, benchmark and plotting code for *REALM: iterative manifol
 
 - **R package**: [github.com/mengxu98/realm](https://github.com/mengxu98/realm)
 - **Python package**: [github.com/mengxu98/py-realm](https://github.com/mengxu98/py-realm)
+- **Plotting style**: [github.com/mengxu98/py-thisplot](https://github.com/mengxu98/py-thisplot)
+
+## Setup
+
+```bash
+pip install -r code/requirements/requirements.txt
+```
 
 ## Datasets
 

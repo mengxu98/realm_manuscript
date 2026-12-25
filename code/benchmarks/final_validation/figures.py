@@ -288,7 +288,7 @@ def scaling():
         fig, axes = plt.subplots(1, 3, figsize=(7.25, 1.92), gridspec_kw={"wspace": 0.25})
         panel_specs = [
             ("merfish", "auto_leiden", "MERFISH Auto Leiden (12 sec.)", (0.27, 0.47), (0.24, 0.62)),
-            ("merfish", "exact_leiden", "MERFISH Exact-K Leiden (12 sec.)", (0.31, 0.47), (0.20, 0.46)),
+            ("merfish", "exact_leiden", "MERFISH Target-K Leiden (12 sec.)", (0.31, 0.47), (0.20, 0.46)),
             ("seqfish", "auto_leiden", "seqFISH Auto Leiden (19,416 cells)", (0.27, 0.48), (0.24, 0.62)),
         ]
         seen_leg = {}

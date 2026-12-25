@@ -12,8 +12,9 @@ spec=spec_from_file_location("analysis",base/"code/methods/realm/realm_fast.py")
 analysis=module_from_spec(spec)
 spec.loader.exec_module(analysis)
 src = [base.parent / "py-realm/realm/csrc", base.parent / "realm/src"]
-for hdr in ("realm_core.cpp", "realm_kernels.h"):
-    assert len({(s / hdr).read_bytes() for s in src}) == 1, hdr
+if all(s.is_dir() for s in src):
+    for hdr in ("realm_core.cpp", "realm_kernels.h"):
+        assert len({(s / hdr).read_bytes() for s in src}) == 1, hdr
 def run(d):
     seeds=[11,19,29,41,53]
     rows=[]

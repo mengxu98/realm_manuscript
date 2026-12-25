@@ -14,3 +14,5 @@ statsmodels>=0.14.0
 umap-learn>=0.5.5
 pytest>=8.0.0
 torch>=2.5.0
+py-realm @ git+https://github.com/mengxu98/py-realm.git
+py-thisplot @ git+https://github.com/mengxu98/py-thisplot.git
