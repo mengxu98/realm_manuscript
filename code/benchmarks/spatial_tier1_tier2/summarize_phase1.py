@@ -1,13 +1,12 @@
 import argparse
 from pathlib import Path
-import numpy as np
 import pandas as pd
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--cpu-tsv", required=True)
-    parser.add_argument("--gpu-tsv", required=True)
+    parser.add_argument("--gpu-tsv", default=None)
     parser.add_argument("--diag-tsv", required=True)
     parser.add_argument("--out-dir", required=True)
     args = parser.parse_args()
@@ -15,8 +14,11 @@ def main() -> None:
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     df_cpu = pd.read_csv(args.cpu_tsv, sep="\t")
-    df_gpu = pd.read_csv(args.gpu_tsv, sep="\t")
-    df_all = pd.concat([df_cpu, df_gpu], ignore_index=True)
+    frames = [df_cpu]
+    if args.gpu_tsv and Path(args.gpu_tsv).is_file():
+        frames.append(pd.read_csv(args.gpu_tsv, sep="\t"))
+    df_all = pd.concat(frames, ignore_index=True)
+    df_all.to_csv(out_dir / "phase1_all_raw.tsv", sep="\t", index=False)
     df_all.to_csv(out_dir / "phase1_all_raw_metrics.tsv", sep="\t", index=False)
 
     metric_cols = [

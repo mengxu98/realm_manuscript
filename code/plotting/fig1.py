@@ -3,6 +3,7 @@
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 
 
@@ -10,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ASSETS_DIR = Path(__file__).resolve().parent / "assets"
 TEX_SRC = ASSETS_DIR / "fig1.tex"
 BASE_PDF = ASSETS_DIR / "fig1_base.pdf"
-FIG_DIR = ROOT / "figures"
+FIG_DIR = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "figures"
 
 
 def main() -> None:

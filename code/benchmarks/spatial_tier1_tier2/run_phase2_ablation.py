@@ -151,6 +151,7 @@ def main() -> None:
     parser.add_argument("--out-dir", required=True)
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--seeds", nargs="+", type=int, default=[11, 19, 29, 41, 53])
+    parser.add_argument("--variants", nargs="+", default=None)
     args = parser.parse_args()
 
     repo_root = Path(__file__).resolve().parents[3]
@@ -158,7 +159,7 @@ def main() -> None:
     thin_thr = float(cfg["metrics"]["thin_domain_fraction_threshold"])
     mcr2_eps2 = float(cfg["metrics"]["mcr2_eps2"])
 
-    variants = [
+    variants = args.variants or [
         "A0_OpenLoop",
         "A1_EdgeOnly",
         "A2_MacroOnly",
@@ -167,14 +168,21 @@ def main() -> None:
         "A4_FullClosedLoop",
     ]
     dev_paths = sorted(Path(args.dev_dir).glob("*.h5ad"))
-    ctrl_paths = sorted(Path(args.ctrl_dir).glob("synthetic_syn_clean_*.h5ad"))
+    ctrl_paths = sorted(Path(args.ctrl_dir).glob("synthetic_syn_clean_*.h5ad")) if Path(args.ctrl_dir).is_dir() else []
     all_paths = dev_paths + ctrl_paths
+    assert len(dev_paths) > 0, f"No dev .h5ad files found in {args.dev_dir}"
     tasks = [(str(p), variants, args.seeds, thin_thr, mcr2_eps2) for p in all_paths]
 
     rows: List[Dict[str, object]] = []
     traj_rows: List[Dict[str, object]] = []
-    with ProcessPoolExecutor(max_workers=min(args.workers, len(tasks))) as pool:
-        for r_list, t_list in pool.map(_run_slice_ablation, tasks):
+    if args.workers > 1 and len(tasks) > 1:
+        with ProcessPoolExecutor(max_workers=min(args.workers, len(tasks))) as pool:
+            for r_list, t_list in pool.map(_run_slice_ablation, tasks):
+                rows.extend(r_list)
+                traj_rows.extend(t_list)
+    else:
+        for t in tasks:
+            r_list, t_list = _run_slice_ablation(t)
             rows.extend(r_list)
             traj_rows.extend(t_list)
 
@@ -223,9 +231,13 @@ def main() -> None:
         sub_h = combined_real[combined_real["clustering_head"] == head]
         for cand in ("A4_FullClosedLoop", "A4_PrototypeMacro"):
             a_df = sub_h[sub_h["method"] == cand].set_index("slice_id")
+            if len(a_df) == 0:
+                continue
             for comp in ("A0_OpenLoop", "A1_EdgeOnly", "A2_MacroOnly", "A3_HardPruneNoDamp", "GraphPCA", "BANKSY", "AdaptiveSpectral_CLR", "STAGATE_GPU", "GraphST_GPU"):
                 b_df = sub_h[sub_h["method"] == comp].set_index("slice_id")
                 common = a_df.index.intersection(b_df.index)
+                if len(common) == 0:
+                    continue
                 for metric in ("macro_f1", "ari", "thin_domain_mean_f1", "boundary_f1_hop1"):
                     res_b = donor_paired_bootstrap(
                         a_df.loc[common, metric].values,

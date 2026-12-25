@@ -1,18 +1,17 @@
 numpy==1.26.4
 scipy==1.15.3
-scikit-learn>=1.6.0
-pandas>=2.2.0
+scikit-learn==1.7.0
+pandas==2.2.0
 h5py>=3.10.0
 pyyaml>=6.0.1
-scanpy>=1.11.0
-anndata>=0.11.0
-leidenalg>=0.10.2
-python-igraph>=0.11.8
+scanpy==1.11.3
+anndata==0.11.4
+leidenalg==0.10.2
+python-igraph==0.11.9
 matplotlib>=3.8.0
 Pillow>=10.0.0
 statsmodels>=0.14.0
 umap-learn>=0.5.5
 pytest>=8.0.0
-torch>=2.5.0
 py-realm @ git+https://github.com/mengxu98/py-realm.git
 py-thisplot @ git+https://github.com/mengxu98/py-thisplot.git

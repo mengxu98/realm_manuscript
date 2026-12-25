@@ -1,3 +1,4 @@
+import argparse
 import json
 import os
 import urllib.request
@@ -277,23 +278,25 @@ def _generate_synthetic_spatial(
     }
 
 
-def _download_file(url: str, dest: Path, timeout: int = 120) -> bool:
+def _download_file(url: str, dest: Path, timeout: int = 120, retries: int = 3) -> bool:
     if dest.is_file() and dest.stat().st_size > 0:
         return True
     dest.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        req = urllib.request.Request(url, headers={"User-Agent": "REALM-DataPrep/1.0"})
-        with urllib.request.urlopen(req, timeout=timeout) as resp, dest.open("wb") as out:
-            while True:
-                chunk = resp.read(1024 * 1024)
-                if not chunk:
-                    break
-                out.write(chunk)
-        return dest.stat().st_size > 0
-    except Exception:
-        if dest.exists():
-            dest.unlink()
-        return False
+    for _ in range(max(1, retries)):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "REALM-DataPrep/1.0"})
+            with urllib.request.urlopen(req, timeout=timeout) as resp, dest.open("wb") as out:
+                while True:
+                    chunk = resp.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    out.write(chunk)
+            if dest.stat().st_size > 0:
+                return True
+        except Exception:
+            if dest.exists():
+                dest.unlink()
+    return False
 
 
 def try_build_hbrc1(raw_dir: Path, out_dir: Path, cfg: Dict) -> Tuple[Optional[Dict], str]:
@@ -302,13 +305,14 @@ def try_build_hbrc1(raw_dir: Path, out_dir: Path, cfg: Dict) -> Tuple[Optional[D
     spatial_url = "https://cf.10xgenomics.com/samples/spatial-exp/1.1.0/V1_Breast_Cancer_Block_A_Section_1/V1_Breast_Cancer_Block_A_Section_1_spatial.tar.gz"
     meta_urls = [
         "https://raw.githubusercontent.com/JinmiaoChenLab/SEDR_analyses/master/data/BRCA1/metadata.tsv",
-        "https://raw.githubusercontent.com/JinmiaoChenLab/SEDR/master/data/BRCA1/metadata.tsv",
+        "https://cdn.jsdelivr.net/gh/JinmiaoChenLab/SEDR_analyses@master/data/BRCA1/metadata.tsv",
+        "https://fastly.jsdelivr.net/gh/JinmiaoChenLab/SEDR_analyses@master/data/BRCA1/metadata.tsv",
     ]
     ok_h5 = _download_file(h5_url, hdir / "filtered_feature_bc_matrix.h5")
     ok_sp = _download_file(spatial_url, hdir / "spatial.tar.gz")
     ok_meta = False
     for u in meta_urls:
-        if _download_file(u, hdir / "metadata.tsv"):
+        if _download_file(u, hdir / "metadata.tsv", timeout=15, retries=1):
             ok_meta = True
             break
     if not (ok_h5 and ok_sp and ok_meta):
@@ -316,6 +320,9 @@ def try_build_hbrc1(raw_dir: Path, out_dir: Path, cfg: Dict) -> Tuple[Optional[D
 
     import tarfile
 
+    with h5py.File(hdir / "filtered_feature_bc_matrix.h5", "r") as hf:
+        if "matrix" not in hf:
+            return None, "invalid_h5_missing_matrix"
     with tarfile.open(hdir / "spatial.tar.gz", "r:gz") as tf:
         tf.extractall(hdir)
     pos_candidates = list(hdir.rglob("tissue_positions_list.csv"))
@@ -415,9 +422,19 @@ def try_build_scrna_paul15(raw_dir: Path, out_dir: Path, cfg: Dict) -> Tuple[Opt
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Download, verify, and preprocess Phase 0 spatial/scRNA inputs.")
+    parser.add_argument("--data-root", default=None, help="Override REALM_DATA_ROOT.")
+    parser.add_argument(
+        "--only",
+        choices=["all", "small_sample", "hbrc1", "synthetic", "paul15", "maynard"],
+        default="all",
+        help="Dataset subset to prepare (small_sample downloads public HBRC1 Visium + 1 synthetic control).",
+    )
+    args = parser.parse_args()
+
     repo_root = Path(__file__).resolve().parents[3]
     cfg = yaml.safe_load((repo_root / "data" / "configs" / "benchmark_protocol.yaml").read_text())
-    data_root = Path(os.environ.get("REALM_DATA_ROOT", "data"))
+    data_root = Path(args.data_root or os.environ.get("REALM_DATA_ROOT", "data"))
     raw_dir = data_root / "raw"
     out_dir = data_root / "processed"
     raw_dir.mkdir(parents=True, exist_ok=True)
@@ -426,34 +443,44 @@ def main() -> None:
     records: List[Dict] = []
     status_log: Dict[str, str] = {}
 
-    maynard_src = Path(os.environ.get("REALM_MAYNARD_SRC", "data/raw/maynard_dlpfc"))
-    if maynard_src.is_dir():
-        rec_m = build_maynard_dlpfc(maynard_src, out_dir, cfg)
-        records.extend(rec_m)
-        status_log["maynard_dlpfc"] = f"ok({len(rec_m)}_slices)"
-    else:
-        status_log["maynard_dlpfc"] = "source_missing"
+    if args.only in ("all", "maynard"):
+        maynard_src = Path(os.environ.get("REALM_MAYNARD_SRC", str(raw_dir / "maynard_dlpfc")))
+        if maynard_src.is_dir():
+            rec_m = build_maynard_dlpfc(maynard_src, out_dir, cfg)
+            records.extend(rec_m)
+            status_log["maynard_dlpfc"] = f"ok({len(rec_m)}_slices)"
+        else:
+            status_log["maynard_dlpfc"] = "source_missing"
 
-    syn_specs = [
-        ("syn_thin_curved", "syn_dev_01", "tier1_dev", "thin_curved", True, 101),
-        ("syn_disjoint_niches", "syn_dev_02", "tier1_dev", "disjoint_niches", False, 102),
-        ("syn_high_dropout", "syn_dev_03", "tier1_dev", "high_dropout", True, 103),
-        ("syn_clean_blocks", "syn_ctrl_01", "tier3_locked_test_and_controls", "clean_blocks", True, 201),
-        ("syn_clean_layers", "syn_ctrl_02", "tier3_locked_test_and_controls", "clean_layers", True, 202),
-    ]
-    for name, donor_id, tier, mode, contig, seed in syn_specs:
-        records.append(_generate_synthetic_spatial(name, donor_id, tier, mode, contig, seed, cfg, out_dir))
-    status_log["synthetic_manifold"] = f"ok({len(syn_specs)}_slices)"
+    if args.only in ("all", "synthetic", "small_sample"):
+        syn_specs = (
+            [("syn_clean_blocks", "syn_ctrl_01", "tier3_locked_test_and_controls", "clean_blocks", True, 201)]
+            if args.only == "small_sample"
+            else [
+                ("syn_thin_curved", "syn_dev_01", "tier1_dev", "thin_curved", True, 101),
+                ("syn_disjoint_niches", "syn_dev_02", "tier1_dev", "disjoint_niches", False, 102),
+                ("syn_high_dropout", "syn_dev_03", "tier1_dev", "high_dropout", True, 103),
+                ("syn_clean_blocks", "syn_ctrl_01", "tier3_locked_test_and_controls", "clean_blocks", True, 201),
+                ("syn_clean_layers", "syn_ctrl_02", "tier3_locked_test_and_controls", "clean_layers", True, 202),
+            ]
+        )
+        for name, donor_id, tier, mode, contig, seed in syn_specs:
+            records.append(_generate_synthetic_spatial(name, donor_id, tier, mode, contig, seed, cfg, out_dir))
+        status_log["synthetic_manifold"] = f"ok({len(syn_specs)}_slices)"
 
-    hbrc_rec, hbrc_st = try_build_hbrc1(raw_dir, out_dir, cfg)
-    status_log["hbrc1_visium"] = hbrc_st
-    if hbrc_rec is not None:
-        records.append(hbrc_rec)
+    if args.only in ("all", "hbrc1", "small_sample"):
+        hbrc_rec, hbrc_st = try_build_hbrc1(raw_dir, out_dir, cfg)
+        status_log["hbrc1_visium"] = hbrc_st
+        if hbrc_rec is not None:
+            records.append(hbrc_rec)
+        elif args.only in ("hbrc1", "small_sample"):
+            raise RuntimeError(f"Failed to download or verify public HBRC1 sample: {hbrc_st}")
 
-    sc_rec, sc_st = try_build_scrna_paul15(raw_dir, out_dir, cfg)
-    status_log["paul15_scrna"] = sc_st
-    if sc_rec is not None:
-        records.append(sc_rec)
+    if args.only in ("all", "paul15"):
+        sc_rec, sc_st = try_build_scrna_paul15(raw_dir, out_dir, cfg)
+        status_log["paul15_scrna"] = sc_st
+        if sc_rec is not None:
+            records.append(sc_rec)
 
     df = pd.DataFrame(records)
     df.to_csv(out_dir / "dataset_summary.tsv", sep="\t", index=False)
