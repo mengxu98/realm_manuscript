@@ -1,0 +1,47 @@
+method	head	post	n
+BANKSY_0.2	gmm_oracle_k	none	80
+BANKSY_0.2	kmeans_oracle_k	none	80
+BANKSY_0.2	leiden_estimated_k	none	80
+BANKSY_0.2	leiden_exact_k	none	10
+BANKSY_0.2	leiden_exact_k	ward_centroid_merge	70
+BANKSY_0.8	gmm_oracle_k	none	80
+BANKSY_0.8	kmeans_oracle_k	none	80
+BANKSY_0.8	leiden_estimated_k	none	80
+BANKSY_0.8	leiden_exact_k	none	60
+BANKSY_0.8	leiden_exact_k	ward_centroid_merge	20
+CellCharter_agg	gmm_oracle_k	none	80
+CellCharter_agg	kmeans_oracle_k	none	80
+CellCharter_agg	leiden_estimated_k	none	80
+CellCharter_agg	leiden_exact_k	none	80
+GraphPCA	gmm_oracle_k	none	80
+GraphPCA	kmeans_oracle_k	none	80
+GraphPCA	leiden_estimated_k	none	80
+GraphPCA	leiden_exact_k	none	77
+GraphPCA	leiden_exact_k	ward_centroid_merge	3
+GraphST	gmm_oracle_k		80
+GraphST	kmeans_oracle_k		80
+GraphST	leiden_estimated_k		80
+GraphST	leiden_exact_k		80
+Initial	gmm_oracle_k	none	80
+Initial	kmeans_oracle_k	none	80
+Initial	leiden_estimated_k	none	80
+Initial	leiden_exact_k	none	78
+Initial	leiden_exact_k	ward_centroid_merge	2
+PCA	gmm_oracle_k	none	80
+PCA	kmeans_oracle_k	none	80
+PCA	leiden_estimated_k	none	80
+PCA	leiden_exact_k	none	75
+PCA	leiden_exact_k	ward_centroid_merge	5
+REALM	gmm_oracle_k	none	80
+REALM	kmeans_oracle_k	none	80
+REALM	leiden_estimated_k	none	80
+REALM	leiden_exact_k	none	76
+REALM	leiden_exact_k	ward_centroid_merge	4
+SEDR	gmm_oracle_k		80
+SEDR	kmeans_oracle_k		80
+SEDR	leiden_estimated_k		80
+SEDR	leiden_exact_k		80
+STAGATE	gmm_oracle_k		80
+STAGATE	kmeans_oracle_k		80
+STAGATE	leiden_estimated_k		80
+STAGATE	leiden_exact_k		80

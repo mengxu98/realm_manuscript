@@ -1,0 +1,2 @@
+dataset	tier	modality	donor_id	slice_id	n_obs	n_vars	n_hvg	n_stavag_heldout	n_domains	contiguous_domains	path
+starmap_mouse_visual_cortex	tier3_locked_test_and_controls	spatial_starmap_imaging	STARmap_BY3	STARmap_20180505_BY3	1207	1020	510	510	7	True	processed/tier3_ext_crossplatform/starmap_mouse_visual_cortex_by3.h5ad

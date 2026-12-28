@@ -1,0 +1,9 @@
+group	state	head	n	matched	max_f1_abs	mean_f1_abs	max_k_abs
+dev	full	auto	25	10	0.0498356835	0.00687041474	3
+dev	full	known	25	10	0.0636322635	0.0103974399	0
+dev	static	auto	25	10	0.0665780428	0.00657010294	3
+dev	static	known	25	10	0.0808867902	0.00934144044	0
+historical	full	auto	80	55	0.144632419	0.0084893201	6
+historical	full	known	80	56	0.11342068	0.00743063971	0
+historical	static	auto	80	63	0.127972242	0.00443117334	2
+historical	static	known	80	57	0.129484608	0.00731208586	0

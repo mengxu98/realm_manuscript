@@ -1,0 +1,31 @@
+--- realm_fast.py
++++ gated.py
+@@ -852,6 +852,7 @@
+     spec_temper_alpha: float = 0.0,
+     spec_temper_clip: float = 2.5,
+     copy_x: bool = True,
++    gate=None,
+     return_edge_history: bool = False,
+ ) -> Dict[str, object]:
+     t0 = time.perf_counter()
+@@ -1389,6 +1390,9 @@
+         else []
+     )
+ 
++    if gate is not None:
++        ge = gate(e_indptr, e_indices)
++        gs = gate(s_indptr, s_indices) if has_spatial else None
+     edge_attempts = 0
+     edge_accepts = 0
+     p_attempts = 0
+@@ -1431,6 +1435,10 @@
+                         _ptr_f64(ws0), _ptr_f64(Zd_buf), _ptr_f64(P_cur), float(lam), b_s, eta_s,
+                         _ptr_f64(edge_b_scale_s), _ptr_f64(ws_min), _ptr_f64(ws_max), _ptr_f64(ws_cand),
+                     )
++            if gate is not None:
++                we_cand[:] = we0 + ge * (we_cand - we0)
++                if has_spatial:
++                    ws_cand[:] = ws0 + gs * (ws_cand - ws0)
+             e0_edge = e_edge_cur
+             alpha = 1.0
+             n_bt = 8 if use_exact_edge else 6

@@ -1,0 +1,9 @@
+dataset	tier	donor_id	slice_id	path
+her2st_breast_cancer	tier2_heldout_validation	HER2_A	HER2_A1	processed/tier2_ext_her2st/her2st_A1.h5ad
+her2st_breast_cancer	tier2_heldout_validation	HER2_B	HER2_B1	processed/tier2_ext_her2st/her2st_B1.h5ad
+her2st_breast_cancer	tier2_heldout_validation	HER2_C	HER2_C1	processed/tier2_ext_her2st/her2st_C1.h5ad
+her2st_breast_cancer	tier2_heldout_validation	HER2_D	HER2_D1	processed/tier2_ext_her2st/her2st_D1.h5ad
+her2st_breast_cancer	tier2_heldout_validation	HER2_E	HER2_E1	processed/tier2_ext_her2st/her2st_E1.h5ad
+her2st_breast_cancer	tier2_heldout_validation	HER2_F	HER2_F1	processed/tier2_ext_her2st/her2st_F1.h5ad
+her2st_breast_cancer	tier2_heldout_validation	HER2_G	HER2_G2	processed/tier2_ext_her2st/her2st_G2.h5ad
+her2st_breast_cancer	tier2_heldout_validation	HER2_H	HER2_H1	processed/tier2_ext_her2st/her2st_H1.h5ad

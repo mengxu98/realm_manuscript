@@ -1,0 +1,31 @@
+{
+  "method": "STAGATE_Official",
+  "gpu_name": "Tesla V100-PCIE-32GB",
+  "n_obs": 158030,
+  "ok": true,
+  "embed_wall_seconds": 189.153698194772,
+  "peak_gpu_mb": 12103.595703125,
+  "heads": {
+    "gmm_oracle_k": {
+      "macro_f1": 0.3192074179734634,
+      "ari": 0.25879260817763655,
+      "nmi": 0.47100721777310117,
+      "thin_domain_mean_f1": 0.3051441555449923,
+      "stavag_adj_r2": 0.06129163940771698
+    },
+    "kmeans_oracle_k": {
+      "macro_f1": 0.3081433416732718,
+      "ari": 0.2709765264350528,
+      "nmi": 0.4710521619828124,
+      "thin_domain_mean_f1": 0.28986898216866896,
+      "stavag_adj_r2": 0.06095044549857276
+    },
+    "leiden_exact_k": {
+      "macro_f1": 0.2814198248122678,
+      "ari": 0.30952618785564245,
+      "nmi": 0.46999244461747186,
+      "thin_domain_mean_f1": 0.23768863550797092,
+      "stavag_adj_r2": 0.05632613951530718
+    }
+  }
+}

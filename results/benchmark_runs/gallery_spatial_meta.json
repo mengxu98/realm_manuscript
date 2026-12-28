@@ -1,0 +1,623 @@
+{
+  "mouse_brain_ant1__domains": [
+    "AOB::Gl",
+    "AOB::Gr",
+    "AOB::Ml",
+    "AOE",
+    "AON::L1_1",
+    "AON::L1_2",
+    "AON::L2",
+    "AcbC",
+    "AcbSh",
+    "CC",
+    "CPu",
+    "Cl",
+    "En",
+    "FRP::L1",
+    "FRP::L2/3",
+    "Fim",
+    "Ft",
+    "HY::LPO",
+    "Io",
+    "LV",
+    "MO::L1",
+    "MO::L2/3",
+    "MO::L5",
+    "MO::L6",
+    "MOB::Gl_1",
+    "MOB::Gl_2",
+    "MOB::Gr",
+    "MOB::MI",
+    "MOB::Opl",
+    "MOB::lpl",
+    "Not_annotated",
+    "ORB::L1",
+    "ORB::L2/3",
+    "ORB::L5",
+    "ORB::L6",
+    "OT::Ml",
+    "OT::Pl",
+    "OT::PoL",
+    "Or",
+    "PIR",
+    "Pal::GPi",
+    "Pal::MA",
+    "Pal::NDB",
+    "Pal::Sl",
+    "Py",
+    "SLu",
+    "SS::L1",
+    "SS::L2/3",
+    "SS::L5",
+    "SS::L6",
+    "St",
+    "TH::RT"
+  ],
+  "mouse_brain_ant1__head": "leiden_exact_k",
+  "mouse_brain_ant1__metrics": {
+    "REALM": {
+      "seed": 29,
+      "macro_f1": 0.400467045068385,
+      "ari": 0.4126522408633285,
+      "nmi": 0.7319668647418729
+    },
+    "static": {
+      "seed": 53,
+      "macro_f1": 0.37729294482841613,
+      "ari": 0.3372315201298842,
+      "nmi": 0.7140890452086393
+    },
+    "GraphPCA": {
+      "seed": 29,
+      "macro_f1": 0.40854737442485195,
+      "ari": 0.33910046157005613,
+      "nmi": 0.7204093788741267
+    },
+    "BANKSY": {
+      "seed": 29,
+      "macro_f1": 0.3580844270342188,
+      "ari": 0.41516561297417504,
+      "nmi": 0.7245886706492775
+    },
+    "CellCharter": {
+      "seed": 29,
+      "macro_f1": 0.3257757392057702,
+      "ari": 0.34074190127009774,
+      "nmi": 0.7230042679603947
+    }
+  },
+  "xenium_rep1_roi__domains": [
+    "B_Cells",
+    "CD4+_T_Cells",
+    "CD8+_T_Cells",
+    "DCIS_1",
+    "DCIS_2",
+    "Endothelial",
+    "Macrophages_1",
+    "Macrophages_2",
+    "Myoepi_ACTA2+",
+    "Myoepi_KRT15+",
+    "Stromal"
+  ],
+  "xenium_rep1_roi__head": "leiden_exact_k",
+  "xenium_rep1_roi__metrics": {
+    "REALM": {
+      "seed": 11,
+      "macro_f1": 0.506714070686896,
+      "ari": 0.43220944889665425,
+      "nmi": 0.5931904800168074
+    },
+    "static": {
+      "seed": 41,
+      "macro_f1": 0.519982311381339,
+      "ari": 0.4649262557242941,
+      "nmi": 0.6009605595244784
+    },
+    "GraphPCA": {
+      "seed": 29,
+      "macro_f1": 0.48839130295820504,
+      "ari": 0.37785984268006045,
+      "nmi": 0.5280695710468736
+    },
+    "BANKSY": {
+      "seed": 29,
+      "macro_f1": 0.4887391853374027,
+      "ari": 0.3399296942207972,
+      "nmi": 0.5532895256751679
+    },
+    "CellCharter": {
+      "seed": 29,
+      "macro_f1": 0.3228816171488742,
+      "ari": 0.2209323749707943,
+      "nmi": 0.377816474630179
+    }
+  },
+  "xenium_rep2_roi__domains": [
+    "B_Cells",
+    "CD4+_T_Cells",
+    "CD8+_T_Cells",
+    "DCIS_1",
+    "DCIS_2",
+    "Endothelial",
+    "Invasive_Tumor",
+    "Macrophages_1",
+    "Macrophages_2",
+    "Myoepi_ACTA2+",
+    "Myoepi_KRT15+",
+    "Stromal"
+  ],
+  "xenium_rep2_roi__head": "leiden_exact_k",
+  "xenium_rep2_roi__metrics": {
+    "REALM": {
+      "seed": 11,
+      "macro_f1": 0.4148019476135474,
+      "ari": 0.34154856437108194,
+      "nmi": 0.564332502683607
+    },
+    "static": {
+      "seed": 41,
+      "macro_f1": 0.4112855014335792,
+      "ari": 0.30034983941061344,
+      "nmi": 0.5490621274708272
+    },
+    "GraphPCA": {
+      "seed": 29,
+      "macro_f1": 0.3426862143328993,
+      "ari": 0.329136045008619,
+      "nmi": 0.5035197694306085
+    },
+    "BANKSY": {
+      "seed": 29,
+      "macro_f1": 0.3774464399011439,
+      "ari": 0.3390508270907066,
+      "nmi": 0.5137027449870298
+    },
+    "CellCharter": {
+      "seed": 29,
+      "macro_f1": 0.252309290706168,
+      "ari": 0.22781112898116065,
+      "nmi": 0.3951353850414753
+    }
+  },
+  "melanoma_thrane__domains": [
+    "Lymphoid",
+    "Melanoma",
+    "Stroma",
+    "Unannotated_border"
+  ],
+  "melanoma_thrane__head": "leiden_exact_k",
+  "melanoma_thrane__metrics": {
+    "REALM": {
+      "seed": 11,
+      "macro_f1": 0.43207890572716984,
+      "ari": 0.42638314285857337,
+      "nmi": 0.44323993503627424
+    },
+    "wo_mb": {
+      "seed": 19,
+      "macro_f1": 0.5984939759036144,
+      "ari": 0.5289478239036954,
+      "nmi": 0.5629543324669185
+    },
+    "static": {
+      "seed": 53,
+      "macro_f1": 0.379919040715979,
+      "ari": 0.28547839104992867,
+      "nmi": 0.3841267351173989
+    },
+    "GraphPCA": {
+      "seed": 29,
+      "macro_f1": 0.5846833950272396,
+      "ari": 0.4930674075443053,
+      "nmi": 0.5232347037381578
+    },
+    "BANKSY": {
+      "seed": 29,
+      "macro_f1": 0.15892167677881963,
+      "ari": 0.007342386059102008,
+      "nmi": 0.028258281225066434
+    },
+    "CellCharter": {
+      "seed": 29,
+      "macro_f1": 0.3133107233880651,
+      "ari": 0.17690741091269524,
+      "nmi": 0.2982087133914788
+    }
+  },
+  "starmap_by3__domains": [
+    "CC",
+    "HPC",
+    "L1",
+    "L2/3",
+    "L4",
+    "L5",
+    "L6"
+  ],
+  "starmap_by3__head": "leiden_exact_k",
+  "starmap_by3__metrics": {
+    "REALM": {
+      "seed": 19,
+      "macro_f1": 0.541648978820855,
+      "ari": 0.3774942326675476,
+      "nmi": 0.4878815777203799
+    },
+    "static": {
+      "seed": 29,
+      "macro_f1": 0.5667861321378965,
+      "ari": 0.39747928075298683,
+      "nmi": 0.4611003614457931
+    },
+    "GraphPCA": {
+      "seed": 29,
+      "macro_f1": 0.6901837962340831,
+      "ari": 0.5475868423077934,
+      "nmi": 0.6025702769788189
+    },
+    "BANKSY": {
+      "seed": 29,
+      "macro_f1": 0.5746574746316737,
+      "ari": 0.5096015858294616,
+      "nmi": 0.6137693674463017
+    },
+    "CellCharter": {
+      "seed": 29,
+      "macro_f1": 0.6297534688241843,
+      "ari": 0.5619087291259601,
+      "nmi": 0.6908759727629925
+    }
+  },
+  "her2_A1__domains": [
+    "adipose tissue",
+    "cancer in situ",
+    "connective tissue",
+    "immune infiltrate",
+    "invasive cancer"
+  ],
+  "her2_A1__head": "leiden_exact_k",
+  "her2_A1__metrics": {
+    "REALM": {
+      "seed": 29,
+      "macro_f1": 0.30635482732669433,
+      "ari": 0.20386656420927873,
+      "nmi": 0.17524784002323682
+    },
+    "wo_edge": {
+      "seed": 53,
+      "macro_f1": 0.36224665149314905,
+      "ari": 0.18980030199201195,
+      "nmi": 0.36858918696626153
+    },
+    "GraphPCA": {
+      "seed": 29,
+      "macro_f1": 0.4031665082945741,
+      "ari": 0.2582040480903567,
+      "nmi": 0.40072171426795317
+    },
+    "BANKSY": {
+      "seed": 29,
+      "macro_f1": 0.2830618892508143,
+      "ari": 0.16888986632124814,
+      "nmi": 0.19354925447063895
+    },
+    "CellCharter": {
+      "seed": 29,
+      "macro_f1": 0.176405250024225,
+      "ari": -0.02111073984902401,
+      "nmi": 0.11186881300390099
+    }
+  },
+  "her2_B1__domains": [
+    "adipose tissue",
+    "breast glands",
+    "connective tissue",
+    "invasive cancer"
+  ],
+  "her2_B1__head": "leiden_exact_k",
+  "her2_B1__metrics": {
+    "REALM": {
+      "seed": 53,
+      "macro_f1": 0.13530729833546737,
+      "ari": -0.008659993739665816,
+      "nmi": 0.03646608302125172
+    },
+    "wo_edge": {
+      "seed": 53,
+      "macro_f1": 0.44464624110641804,
+      "ari": 0.273231643197007,
+      "nmi": 0.40827870832080754
+    },
+    "GraphPCA": {
+      "seed": 29,
+      "macro_f1": 0.5638871448962727,
+      "ari": 0.32962511081380763,
+      "nmi": 0.45551839677185607
+    },
+    "BANKSY": {
+      "seed": 29,
+      "macro_f1": 0.13423782920989627,
+      "ari": -0.006380234819353068,
+      "nmi": 0.028432526623526556
+    },
+    "CellCharter": {
+      "seed": 29,
+      "macro_f1": 0.5749812624916723,
+      "ari": 0.4376780598416692,
+      "nmi": 0.48453497637201587
+    }
+  },
+  "her2_C1__domains": [
+    "adipose tissue",
+    "connective tissue",
+    "invasive cancer"
+  ],
+  "her2_C1__head": "leiden_exact_k",
+  "her2_C1__metrics": {
+    "REALM": {
+      "seed": 29,
+      "macro_f1": 0.43435897435897436,
+      "ari": 0.13221491339012342,
+      "nmi": 0.18147301936647264
+    },
+    "wo_edge": {
+      "seed": 29,
+      "macro_f1": 0.42296765449474805,
+      "ari": 0.1122793822220545,
+      "nmi": 0.16810490459457217
+    },
+    "GraphPCA": {
+      "seed": 29,
+      "macro_f1": 0.3389513108614232,
+      "ari": -0.03702562377771111,
+      "nmi": 0.1294432914815926
+    },
+    "BANKSY": {
+      "seed": 29,
+      "macro_f1": 0.34396497811131965,
+      "ari": 0.10632709648642022,
+      "nmi": 0.1029120014460357
+    },
+    "CellCharter": {
+      "seed": 29,
+      "macro_f1": 0.2781306359288011,
+      "ari": -0.05053235086029791,
+      "nmi": 0.08166473319610479
+    }
+  },
+  "her2_G2__domains": [
+    "adipose tissue",
+    "breast glands",
+    "cancer in situ",
+    "connective tissue",
+    "immune infiltrate",
+    "invasive cancer"
+  ],
+  "her2_G2__head": "leiden_exact_k",
+  "her2_G2__metrics": {
+    "REALM": {
+      "seed": 29,
+      "macro_f1": 0.42472560651908475,
+      "ari": 0.22105422466106536,
+      "nmi": 0.3631445571386298
+    },
+    "wo_edge": {
+      "seed": 29,
+      "macro_f1": 0.34794020435955736,
+      "ari": 0.2135460019998855,
+      "nmi": 0.35086401402187595
+    },
+    "GraphPCA": {
+      "seed": 29,
+      "macro_f1": 0.27152851532437916,
+      "ari": 0.14749607883465862,
+      "nmi": 0.2863202266394315
+    },
+    "BANKSY": {
+      "seed": 29,
+      "macro_f1": 0.2846631439596848,
+      "ari": 0.13340887637591042,
+      "nmi": 0.1633358844969914
+    },
+    "CellCharter": {
+      "seed": 29,
+      "macro_f1": 0.2865937605068039,
+      "ari": 0.12373728840019735,
+      "nmi": 0.23140048422441659
+    }
+  },
+  "dlpfc_151670__domains": [
+    "L3",
+    "L4",
+    "L5",
+    "L6",
+    "WM"
+  ],
+  "dlpfc_151670__head": "gmm_oracle_k",
+  "dlpfc_151670__metrics": {
+    "REALM": {
+      "seed": 29,
+      "macro_f1": 0.3622297449002258,
+      "ari": 0.20922649719209221,
+      "nmi": 0.35192039479349724
+    },
+    "static": {
+      "seed": 11,
+      "macro_f1": 0.4472428232456703,
+      "ari": 0.24977592858306924,
+      "nmi": 0.4157753446590649
+    },
+    "GraphPCA": {
+      "seed": 29,
+      "macro_f1": 0.35978663831742674,
+      "ari": 0.17596157657201691,
+      "nmi": 0.3296404645511989
+    },
+    "BANKSY": {
+      "seed": 29,
+      "macro_f1": 0.32348000619127715,
+      "ari": 0.16665691855854708,
+      "nmi": 0.30950754373004646
+    },
+    "CellCharter": {
+      "seed": 29,
+      "macro_f1": 0.36809940613156766,
+      "ari": 0.2222217283282768,
+      "nmi": 0.40296684990522735
+    }
+  },
+  "dlpfc_151675__domains": [
+    "L1",
+    "L2",
+    "L3",
+    "L4",
+    "L5",
+    "L6",
+    "WM"
+  ],
+  "dlpfc_151675__head": "gmm_oracle_k",
+  "dlpfc_151675__metrics": {
+    "REALM": {
+      "seed": 29,
+      "macro_f1": 0.41769173040052493,
+      "ari": 0.25196085894722925,
+      "nmi": 0.4187651491999347
+    },
+    "static": {
+      "seed": 11,
+      "macro_f1": 0.4161077568425376,
+      "ari": 0.25856722409386607,
+      "nmi": 0.42159870988191633
+    },
+    "GraphPCA": {
+      "seed": 29,
+      "macro_f1": 0.4442049032334596,
+      "ari": 0.2700117547707728,
+      "nmi": 0.41541041342717383
+    },
+    "BANKSY": {
+      "seed": 29,
+      "macro_f1": 0.40742230108038896,
+      "ari": 0.24063290055151834,
+      "nmi": 0.3880482108482406
+    },
+    "CellCharter": {
+      "seed": 29,
+      "macro_f1": 0.5115366585593133,
+      "ari": 0.343102434462001,
+      "nmi": 0.46975298365656776
+    }
+  },
+  "xenium_rep1_ws__domains": [
+    "B_Cells",
+    "CD4+_T_Cells",
+    "CD8+_T_Cells",
+    "DCIS_1",
+    "DCIS_2",
+    "Endothelial",
+    "IRF7+_DCs",
+    "Invasive_Tumor",
+    "LAMP3+_DCs",
+    "Macrophages_1",
+    "Macrophages_2",
+    "Mast_Cells",
+    "Myoepi_ACTA2+",
+    "Myoepi_KRT15+",
+    "Perivascular-Like",
+    "Prolif_Invasive_Tumor",
+    "Stromal"
+  ],
+  "xenium_rep1_ws__metrics": {
+    "REALM__kmeans": {
+      "seed": 19,
+      "macro_f1": 0.3832053221860691,
+      "ari": 0.39582241798205736,
+      "nmi": 0.5746083895985923
+    },
+    "REALM__leiden": {
+      "seed": 19,
+      "macro_f1": 0.3973340309414983,
+      "ari": 0.3624679191466771,
+      "nmi": 0.5721249379262482
+    },
+    "static__kmeans": {
+      "seed": 19,
+      "macro_f1": 0.37131239844094216,
+      "ari": 0.3283703756212075,
+      "nmi": 0.5484301341116246
+    },
+    "BANKSY__kmeans": {
+      "seed": 19,
+      "macro_f1": 0.3520792933798062,
+      "ari": 0.3385304440970015,
+      "nmi": 0.5269395206949505
+    },
+    "GraphPCA__kmeans": {
+      "seed": 19,
+      "macro_f1": 0.3538977374184448,
+      "ari": 0.3447859707265248,
+      "nmi": 0.5204275692686947
+    },
+    "CellCharter__kmeans": {
+      "seed": 19,
+      "macro_f1": 0.2762121627905686,
+      "ari": 0.2404521648262835,
+      "nmi": 0.413026592248613
+    },
+    "CellCharter__leiden": {
+      "seed": 19,
+      "macro_f1": 0.23279245675323598,
+      "ari": 0.296600909415706,
+      "nmi": 0.4104445033461378
+    }
+  },
+  "xenium_rep2_ws__domains": [
+    "B_Cells",
+    "CD4+_T_Cells",
+    "CD8+_T_Cells",
+    "DCIS_1",
+    "DCIS_2",
+    "Endothelial",
+    "IRF7+_DCs",
+    "Invasive_Tumor",
+    "LAMP3+_DCs",
+    "Macrophages_1",
+    "Macrophages_2",
+    "Mast_Cells",
+    "Myoepi_ACTA2+",
+    "Myoepi_KRT15+",
+    "Perivascular-Like",
+    "Prolif_Invasive_Tumor",
+    "Stromal"
+  ],
+  "xenium_rep2_ws__metrics": {
+    "REALM__kmeans": {
+      "seed": 19,
+      "macro_f1": 0.3894348315518127,
+      "ari": 0.31432045096758104,
+      "nmi": 0.5636352376934831
+    },
+    "static__kmeans": {
+      "seed": 19,
+      "macro_f1": 0.38547274665646425,
+      "ari": 0.30323859602896563,
+      "nmi": 0.5515653383304863
+    },
+    "BANKSY__kmeans": {
+      "seed": 19,
+      "macro_f1": 0.36006987954920433,
+      "ari": 0.2813959551997884,
+      "nmi": 0.5092977000106638
+    },
+    "GraphPCA__kmeans": {
+      "seed": 19,
+      "macro_f1": 0.36019703399809133,
+      "ari": 0.2837094602711231,
+      "nmi": 0.5171176730963518
+    },
+    "CellCharter__kmeans": {
+      "seed": 19,
+      "macro_f1": 0.28825558582817523,
+      "ari": 0.2318555251673497,
+      "nmi": 0.42348815455270394
+    }
+  }
+}

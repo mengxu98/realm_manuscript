@@ -1,0 +1,3 @@
+donor_id	slice_id	n_obs	n_vars	n_hvg	n_stavag_heldout	n_domains	path
+Xenium_Rep1_WS	xenium_rep1_ws	158030	313	156	157	17	processed/tier3_ext_xenium_breast/xenium_rep1_ws.h5ad
+Xenium_Rep2_WS	xenium_rep2_ws	114483	313	156	157	17	processed/tier3_ext_xenium_breast/xenium_rep2_ws.h5ad

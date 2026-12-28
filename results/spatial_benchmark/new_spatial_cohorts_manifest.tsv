@@ -1,0 +1,3 @@
+dataset	donor_id	slice_id	n_obs	n_vars	n_hvg	n_stavag_heldout	n_domains	path
+mouse_brain_ant1	MBA1	mouse_brain_ant1	2695	19112	2000	2000	52	processed/tier3_ext_new_cohorts/mouse_brain_ant1.h5ad
+melanoma_thrane	Melanoma_ST	melanoma_thrane	280	13477	2000	2000	4	processed/tier3_ext_new_cohorts/melanoma_thrane.h5ad

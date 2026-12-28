@@ -1,0 +1,5 @@
+cohort	n_obs	n_hvg	n_jobs	openmp_threads	cpp_wall_s	peak_rss_mb	energy_monotone	cg_converged
+Xenium_Rep1_WS	158030	156	1	1	82.64782316982746	1703.66015625	True	True
+Xenium_Rep1_WS	158030	156	2	2	46.79136651754379	1824.33984375	True	True
+Xenium_Rep1_WS	158030	156	4	4	31.148461401462555	1837.43359375	True	True
+Xenium_Rep1_WS	158030	156	8	8	19.790465995669365	1836.859375	True	True

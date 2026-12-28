@@ -1,0 +1,172 @@
+{
+  "mouse_brain_ant1__domains": [
+    "AOB::Gl",
+    "AOB::Gr",
+    "AOB::Ml",
+    "AOE",
+    "AON::L1_1",
+    "AON::L1_2",
+    "AON::L2",
+    "AcbC",
+    "AcbSh",
+    "CC",
+    "CPu",
+    "Cl",
+    "En",
+    "FRP::L1",
+    "FRP::L2/3",
+    "Fim",
+    "Ft",
+    "HY::LPO",
+    "Io",
+    "LV",
+    "MO::L1",
+    "MO::L2/3",
+    "MO::L5",
+    "MO::L6",
+    "MOB::Gl_1",
+    "MOB::Gl_2",
+    "MOB::Gr",
+    "MOB::MI",
+    "MOB::Opl",
+    "MOB::lpl",
+    "Not_annotated",
+    "ORB::L1",
+    "ORB::L2/3",
+    "ORB::L5",
+    "ORB::L6",
+    "OT::Ml",
+    "OT::Pl",
+    "OT::PoL",
+    "Or",
+    "PIR",
+    "Pal::GPi",
+    "Pal::MA",
+    "Pal::NDB",
+    "Pal::Sl",
+    "Py",
+    "SLu",
+    "SS::L1",
+    "SS::L2/3",
+    "SS::L5",
+    "SS::L6",
+    "St",
+    "TH::RT"
+  ],
+  "mouse_brain_ant1__CLARIM": {
+    "med_seed": 41,
+    "med_macro_f1": 0.37777539159599055,
+    "med_ari": 0.40878577575813607
+  },
+  "mouse_brain_ant1__CLARIM-EdgeBasis": {
+    "med_seed": 41,
+    "med_macro_f1": 0.38402278478436425,
+    "med_ari": 0.4066888641698396
+  },
+  "mouse_brain_ant1__CLARIM-Edge": {
+    "med_seed": 19,
+    "med_macro_f1": 0.3792073124852694,
+    "med_ari": 0.40528155031803687
+  },
+  "mouse_brain_ant1__CLARIM-Macro": {
+    "med_seed": 19,
+    "med_macro_f1": 0.38558558649867886,
+    "med_ari": 0.3270136813136683
+  },
+  "mouse_brain_ant1__CLARIM-Open": {
+    "med_seed": 19,
+    "med_macro_f1": 0.38665789840604375,
+    "med_ari": 0.33431148145169604
+  },
+  "mouse_brain_ant1__GraphPCA": {
+    "med_seed": 19,
+    "med_macro_f1": 0.392408015253699,
+    "med_ari": 0.34213271627260816
+  },
+  "mouse_brain_ant1__BANKSY": {
+    "med_seed": 11,
+    "med_macro_f1": 0.3493487516947489,
+    "med_ari": 0.43349139186154606
+  },
+  "mouse_brain_ant1__CellCharter": {
+    "med_seed": 11,
+    "med_macro_f1": 0.34340556554004326,
+    "med_ari": 0.3337499432637489
+  },
+  "mouse_brain_ant1__Spectral_Coupled": {
+    "med_seed": 19,
+    "med_macro_f1": 0.3295630491261845,
+    "med_ari": 0.39592441500826386
+  },
+  "mouse_brain_ant1__DenoiseRegraph_2Step": {
+    "med_seed": 29,
+    "med_macro_f1": 0.35264383058803,
+    "med_ari": 0.30774223570402715
+  },
+  "mouse_brain_ant1__AdaptiveSpectral_CLR": {
+    "med_seed": 11,
+    "med_macro_f1": 0.2665888093108052,
+    "med_ari": 0.3781200779007696
+  },
+  "melanoma_thrane__domains": [
+    "Lymphoid",
+    "Melanoma",
+    "Stroma",
+    "Unannotated_border"
+  ],
+  "melanoma_thrane__CLARIM": {
+    "med_seed": 41,
+    "med_macro_f1": 0.18408009516256937,
+    "med_ari": 0.020028706286231567
+  },
+  "melanoma_thrane__CLARIM-EdgeBasis": {
+    "med_seed": 11,
+    "med_macro_f1": 0.18408009516256937,
+    "med_ari": 0.020028706286231567
+  },
+  "melanoma_thrane__CLARIM-Edge": {
+    "med_seed": 41,
+    "med_macro_f1": 0.5973118279569892,
+    "med_ari": 0.5226200212631021
+  },
+  "melanoma_thrane__CLARIM-Macro": {
+    "med_seed": 53,
+    "med_macro_f1": 0.37299737850373055,
+    "med_ari": 0.2718199592910155
+  },
+  "melanoma_thrane__CLARIM-Open": {
+    "med_seed": 19,
+    "med_macro_f1": 0.37299737850373055,
+    "med_ari": 0.2718199592910155
+  },
+  "melanoma_thrane__GraphPCA": {
+    "med_seed": 29,
+    "med_macro_f1": 0.5846833950272396,
+    "med_ari": 0.4930674075443053
+  },
+  "melanoma_thrane__BANKSY": {
+    "med_seed": 53,
+    "med_macro_f1": 0.15892167677881963,
+    "med_ari": 0.007342386059102008
+  },
+  "melanoma_thrane__CellCharter": {
+    "med_seed": 29,
+    "med_macro_f1": 0.3133107233880651,
+    "med_ari": 0.17690741091269524
+  },
+  "melanoma_thrane__Spectral_Coupled": {
+    "med_seed": 11,
+    "med_macro_f1": 0.5012065570610267,
+    "med_ari": 0.35215349847332805
+  },
+  "melanoma_thrane__DenoiseRegraph_2Step": {
+    "med_seed": 29,
+    "med_macro_f1": 0.41345029239766085,
+    "med_ari": 0.3879600620056087
+  },
+  "melanoma_thrane__AdaptiveSpectral_CLR": {
+    "med_seed": 53,
+    "med_macro_f1": 0.45977011494252873,
+    "med_ari": 0.4573020339936201
+  }
+}

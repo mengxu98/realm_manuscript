@@ -1,0 +1,48 @@
+{
+  "DLPFC_151673__REALM__gmm": {
+    "median_seed": 19,
+    "mean_f1": 0.48279429879087327,
+    "sd_f1": 0.03235638237827153
+  },
+  "DLPFC_151673__Initial__gmm": {
+    "median_seed": 11,
+    "mean_f1": 0.4275762535007064,
+    "sd_f1": 0.04535413316012002
+  },
+  "HBRC1__kw": {
+    "ERBB2": {
+      "H": 726.3728702077663,
+      "pval": 4.432676216831917e-145
+    },
+    "CD74": {
+      "H": 1996.4819399293594,
+      "pval": 0.0
+    },
+    "FASN": {
+      "H": 1241.495039816256,
+      "pval": 1.99138951072107e-255
+    },
+    "KRT8": {
+      "H": 2210.1635597689165,
+      "pval": 0.0
+    },
+    "TFF3": {
+      "H": 1795.335263104144,
+      "pval": 0.0
+    },
+    "IGFBP4": {
+      "H": 1365.3920042735251,
+      "pval": 4.606669813690612e-282
+    }
+  },
+  "HBRC1__kw_protocol": "auto_leiden",
+  "HBRC1__kw_n_clusters": 16,
+  "HER2_H1__auto_marker_protocol": "auto_leiden",
+  "HER2_H1__auto_n_clusters": 7,
+  "HBRC1__panel3e_markers": [
+    "KRT8",
+    "TFF3",
+    "CD74",
+    "IGFBP4"
+  ]
+}

@@ -1,0 +1,9 @@
+dataset	tier	modality	donor_id	slice_id	n_obs	n_vars	n_hvg	n_stavag_heldout	n_domains	contiguous_domains	path
+her2st_breast_cancer	tier2_heldout_validation	spatial_st_array	HER2_A	HER2_A1	340	12539	2000	2000	5	False	processed/tier2_ext_her2st/her2st_A1.h5ad
+her2st_breast_cancer	tier2_heldout_validation	spatial_st_array	HER2_B	HER2_B1	268	12591	2000	2000	4	False	processed/tier2_ext_her2st/her2st_B1.h5ad
+her2st_breast_cancer	tier2_heldout_validation	spatial_st_array	HER2_C	HER2_C1	165	13364	2000	2000	3	False	processed/tier2_ext_her2st/her2st_C1.h5ad
+her2st_breast_cancer	tier2_heldout_validation	spatial_st_array	HER2_D	HER2_D1	255	13655	2000	2000	3	False	processed/tier2_ext_her2st/her2st_D1.h5ad
+her2st_breast_cancer	tier2_heldout_validation	spatial_st_array	HER2_E	HER2_E1	534	11972	2000	2000	3	False	processed/tier2_ext_her2st/her2st_E1.h5ad
+her2st_breast_cancer	tier2_heldout_validation	spatial_st_array	HER2_F	HER2_F1	659	12906	2000	2000	3	False	processed/tier2_ext_her2st/her2st_F1.h5ad
+her2st_breast_cancer	tier2_heldout_validation	spatial_st_array	HER2_G	HER2_G2	402	12660	2000	2000	6	False	processed/tier2_ext_her2st/her2st_G2.h5ad
+her2st_breast_cancer	tier2_heldout_validation	spatial_st_array	HER2_H	HER2_H1	530	12336	2000	2000	6	False	processed/tier2_ext_her2st/her2st_H1.h5ad
