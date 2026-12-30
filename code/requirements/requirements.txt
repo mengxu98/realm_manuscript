@@ -11,7 +11,7 @@ python-igraph==0.11.9
 matplotlib>=3.8.0
 Pillow>=10.0.0
 statsmodels>=0.14.0
-umap-learn>=0.5.5
+umap-learn==0.5.9.post2
+numba==0.59.1
 pytest>=8.0.0
-py-realm @ git+https://github.com/mengxu98/py-realm.git
-py-thisplot @ git+https://github.com/mengxu98/py-thisplot.git
+py-thisplot @ git+https://github.com/mengxu98/py-thisplot.git@8943d61bc44d731734f84cd4b1417cbdf04cbdf4

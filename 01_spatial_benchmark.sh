@@ -5,6 +5,22 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 PYTHON_BIN="${PYTHON_BIN:-python3}"
 DATA_ROOT="${REALM_DATA_ROOT:-$(pwd)/data}"
 OUT_ROOT="${REALM_OUT_DIR:-$(pwd)/results}"
+case "${1:-}" in
+  --check)
+    exec "$PYTHON_BIN" code/benchmarks/summarize_tables.py "$OUT_ROOT" --check
+    ;;
+  --core)
+    OUT_ROOT="${REALM_OUT_DIR:?Set REALM_OUT_DIR to a fresh core benchmark directory}"
+    if [[ -e "$OUT_ROOT/unified_g5" ]]; then
+      echo "Use a new core benchmark output directory" >&2
+      exit 1
+    fi
+    ;;
+  *)
+    echo "Use --check for the frozen study or --core for a new core-only run. See README for full replay." >&2
+    exit 2
+    ;;
+esac
 RUN_PREPARE="${RUN_PREPARE:-auto}"
 WORKERS="${REALM_WORKERS:-4}"
 export REALM_DATA_ROOT="$DATA_ROOT"

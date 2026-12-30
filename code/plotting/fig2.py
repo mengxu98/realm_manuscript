@@ -11,13 +11,13 @@ from matplotlib.colors import Normalize
 import numpy as np
 import pandas as pd
 from PIL import Image
-from scipy.optimize import linear_sum_assignment
 
 Image.MAX_IMAGE_PIXELS = None
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "code" / "functions"))
 
+from partitions import PartitionMaps, HB, H1, MOUSE
 from thisplot import (
     PdfPanel,
     assemble_pdf_figure,
@@ -26,16 +26,8 @@ from thisplot import (
 )
 from style import (
     BLUE_MAIN,
-    GRAY_DARK,
-    GRID,
     INK,
     METHOD_COLORS,
-    MUTED,
-    NAVY,
-    ORANGE,
-    PURPLE,
-    TEAL,
-    read_tsv,
     save_panel,
     setup_arial,
 )
@@ -43,25 +35,19 @@ from style import (
 
 def _load_histology_crops(
     hist_dir: Path,
-    npz_cpu: np.lib.npyio.NpzFile,
-    npz_cpu_au: np.lib.npyio.NpzFile,
+    maps: PartitionMaps,
     max_px: int = 560,
 ) -> Dict[str, Tuple[np.ndarray, np.ndarray, Tuple[float, float, float, float]]]:
     out: Dict[
         str, Tuple[np.ndarray, np.ndarray, Tuple[float, float, float, float]]
     ] = {}
 
-    for tag, img_name, sf_name, coords_src in [
-        ("HBRC1", "hbrc1_hires.png", "hbrc1_scalefactors.json", npz_cpu),
-        (
-            "MouseBrain",
-            "mouse_brain_hires.png",
-            "mouse_brain_scalefactors.json",
-            npz_cpu_au,
-        ),
+    for tag, img_name, sf_name in [
+        (HB, "hbrc1_hires.png", "hbrc1_scalefactors.json"),
+        (MOUSE, "mouse_brain_hires.png", "mouse_brain_scalefactors.json"),
     ]:
         sf = float(json.loads((hist_dir / sf_name).read_text())["tissue_hires_scalef"])
-        coords = coords_src[f"{tag}__coords"] * sf
+        coords = maps.coords(tag) * sf
         im = Image.open(hist_dir / img_name).convert("RGB")
         w, h = im.size
         span = max(float(np.ptp(coords[:, 0])), float(np.ptp(coords[:, 1])))
@@ -102,7 +88,7 @@ def _load_histology_crops(
     )
     bx, _, _, _ = np.linalg.lstsq(A, m["pixel_x_sel"].to_numpy(), rcond=None)
     by, _, _, _ = np.linalg.lstsq(A, m["pixel_y_sel"].to_numpy(), rcond=None)
-    c_raw = npz_cpu["HER2_H1__coords"]
+    c_raw = maps.coords(H1)
     Ac = np.column_stack([c_raw[:, 0], c_raw[:, 1], np.ones(len(c_raw))])
     coords_h1 = np.column_stack([Ac @ bx, Ac @ by])
     im_h1 = Image.open(hist_dir / "her2_h1_raw.jpg").convert("RGB")
@@ -121,7 +107,7 @@ def _load_histology_crops(
             (max(1, int(round(cw * scale))), max(1, int(round(ch * scale)))),
             Image.LANCZOS,
         )
-    out["HER2_H1"] = (
+    out[H1] = (
         np.asarray(crop_h1),
         coords_h1,
         (float(x0), float(x1), float(y1), float(y0)),
@@ -133,71 +119,10 @@ def _load_histology_crops(
 def build_fig2(res_root: Path, out_dir: Path) -> None:
     mech_dir = res_root / "mechanism_biology"
     hist_dir = mech_dir / "histology"
-    sp_dir = res_root / "spatial_benchmark"
-    uni_dir = res_root / "unified_g5"
-
-    npz_cpu = np.load(mech_dir / "phase5_bio_viz_bundle.npz")
-    meta_cpu = json.loads((mech_dir / "phase5_bio_viz_meta.json").read_text())
-    npz_uni = np.load(uni_dir / "viz_fig3_fig4_maps.npz")
-    meta_uni = json.loads((uni_dir / "viz_fig3_fig4_meta.json").read_text())
-    npz_ext = np.load(uni_dir / "viz_fig3_extra.npz")
-    meta_ext = json.loads((uni_dir / "viz_fig3_extra_meta.json").read_text())
-    npz_cpu_au = np.load(uni_dir / "viz_fig3_cpu_auto_g5.npz")
-    npz_gpu_au = np.load(uni_dir / "viz_fig3_gpu_auto_g5.npz")
-    npz_hb_mk = np.load(uni_dir / "viz_fig3_hbrc1_markers_g5.npz")
-    all_g5 = pd.read_table(uni_dir / "unified_26sections_all_methods_g5.tsv")
-
-    dot_df = pd.read_table(uni_dir / "viz_her2_h1_marker_dotplot.tsv")
-    st_df = pd.read_table(uni_dir / "summary_tableS7_structure_g5.tsv")
-    hist_data = _load_histology_crops(hist_dir, npz_cpu, npz_cpu_au)
-
-    # Exact unified G5 5-seed mean +/- SD lookup per (sample, protocol, method) — 100% Auto Leiden matching Table 1
-    sample_map = {
-        "HBRC1": ("hbrc1_visium_blockA_sec1", "auto_leiden"),
-        "HER2_H1": ("her2st_H1", "auto_leiden"),
-        "MouseBrain": ("mouse_brain_ant1", "auto_leiden"),
-    }
-
-    def _g5_stat(tag: str, method: str) -> Tuple[float, float]:
-        smp, prot = sample_map[tag]
-        sub = all_g5[
-            (all_g5["sample"] == smp)
-            & (all_g5["protocol"] == prot)
-            & (all_g5["method"] == method)
-        ]["macro"]
-        return float(sub.mean()), float(sub.std(ddof=1))
-
-    extra_pal = [
-        "#CBD5E1",
-        "#A8C6DC",
-        "#E2C2A8",
-        "#B7D8C5",
-        "#D6C0D8",
-        "#E5D4A1",
-        "#B0BEC5",
-        "#C5CBE3",
-        "#D8C3B8",
-        "#C1D9D0",
-    ]
-
-    def _align_colors(y_true: np.ndarray, pred: np.ndarray, pal: List) -> List:
-        _, p = np.unique(pred, return_inverse=True)
-        n_t = int(y_true.max()) + 1
-        n_p = int(p.max()) + 1
-        cm = np.zeros((n_t, n_p), dtype=np.int64)
-        np.add.at(cm, (y_true, p), 1)
-        col_ind, row_ind = linear_sum_assignment(-cm.T)
-        lut = {}
-        for col, row in zip(col_ind, row_ind):
-            if cm[row, col] > 0:
-                lut[int(col)] = pal[int(row) % len(pal)]
-        ex_i = 0
-        for col in range(n_p):
-            if col not in lut:
-                lut[col] = extra_pal[ex_i % len(extra_pal)]
-                ex_i += 1
-        return [lut[int(v)] for v in p]
-
+    maps = PartitionMaps(res_root)
+    dot_df = pd.read_table(maps.path / "dots.tsv")
+    markers = pd.read_table(maps.path / "markers.tsv")
+    hist_data = _load_histology_crops(hist_dir, maps)
     cols = [
         ("HE", "H&E"),
         ("GT", "Ground Truth"),
@@ -209,38 +134,21 @@ def build_fig2(res_root: Path, out_dir: Path) -> None:
         ("REALM", "REALM"),
     ]
     rows = [
-        ("HBRC1", "a", "HBRC1\n(3,798, $K$=20)", 0.95, plt.cm.tab20),
-        ("HER2_H1", "b", "HER2 H1\n(530, $K$=6)", 5.6, None),
-        ("MouseBrain", "c", "Mouse brain ant.\n(2,695, $K$=52)", 1.05, None),
+        (HB, "a", "HBRC1\n(3,798, $K$=20)", 0.95),
+        (H1, "b", "HER2 H1\n(530, $K$=6)", 5.6),
+        (MOUSE, "c", "Mouse brain ant.\n(2,695, $K$=52)", 1.05),
     ]
-    her2_pal = ["#E69F00", "#56B4E9", "#009E73", "#CC79A7", "#D55E00", "#0072B2"]
-    mb_pal = (
-        [plt.cm.tab20(i / 19.0) for i in range(20)]
-        + [plt.cm.tab20b(i / 19.0) for i in range(20)]
-        + [plt.cm.tab20c(i / 19.0) for i in range(12)]
-    )
 
     with tempfile.TemporaryDirectory(prefix="realm_fig2_") as td:
         tmp = Path(td)
         row_paths: List[Path] = []
-        for r_idx, (tag, r_let, r_lbl, pt_sz, cmap_obj) in enumerate(rows):
+        for r_idx, (tag, r_let, r_lbl, pt_sz) in enumerate(rows):
             img_arr, coords, extent = hist_data[tag]
             x0, x1, y1, y0 = extent
-            if tag == "MouseBrain":
-                y_true = npz_cpu_au["MouseBrain__y_true"]
-                dom_names = [str(x) for x in npz_cpu_au["MouseBrain__domains"]]
-                pal = mb_pal
-            else:
-                y_true = npz_cpu[f"{tag}__y_true"]
-                dom_names = meta_cpu[f"{tag}__domains"]
-                n_d = len(dom_names)
-                if tag == "HER2_H1":
-                    pal = her2_pal
-                else:
-                    pal = [cmap_obj(i / max(n_d - 1, 1)) for i in range(n_d)]
+            dom_names = maps.domains(tag)
+            pal = maps.colors(tag)
             n_d = len(dom_names)
-
-            fig_h = 0.90 if tag in ("HBRC1", "MouseBrain") else 0.95
+            fig_h = 0.95 if tag == H1 else 0.90
             fig, axes = plt.subplots(
                 1, 8, figsize=(7.25, fig_h), gridspec_kw={"wspace": 0.024}
             )
@@ -256,27 +164,17 @@ def build_fig2(res_root: Path, out_dir: Path) -> None:
                         sp.set_edgecolor("#CBD5E1")
                         sp.set_linewidth(0.45)
                 else:
-                    if m_key == "GT":
-                        pt_cols = [pal[int(v) % len(pal)] for v in y_true]
+                    result = maps.draw(
+                        ax, tag, "auto_leiden", m_key, pt_sz * 0.88, coords
+                    )
+                    if result is None:
                         sub_t = m_title if r_idx == 0 else ""
                     else:
-                        if m_key in ("GraphST", "STAGATE"):
-                            labels = npz_gpu_au[f"{tag}__{m_key}__auto_pred"]
-                        else:
-                            labels = npz_cpu_au[f"{tag}__{m_key}__auto_pred"]
-                        pt_cols = _align_colors(y_true, labels, pal)
-                        mf1, sf1 = _g5_stat(tag, m_key)
-                        sc_str = f"F1={mf1:.2f}$\\pm${sf1:.2f}"
-                        sub_t = f"{m_title}\n{sc_str}" if r_idx == 0 else sc_str
-
-                    ax.scatter(
-                        coords[:, 0],
-                        coords[:, 1],
-                        c=pt_cols,
-                        s=pt_sz * 0.88,
-                        linewidths=0,
-                        rasterized=True,
-                    )
+                        score = (
+                            f"{result.mean_macro:.3f}\u00b1{result.sd_macro:.3f}"
+                            f" (K={int(result.k)})"
+                        )
+                        sub_t = f"{m_title}\n{score}" if r_idx == 0 else score
                     for sp in ax.spines.values():
                         sp.set_visible(False)
 
@@ -288,7 +186,7 @@ def build_fig2(res_root: Path, out_dir: Path) -> None:
                 if sub_t:
                     ax.set_title(
                         sub_t,
-                        fontsize=5.35,
+                        fontsize=5.05,
                         color=BLUE_MAIN if m_key == "REALM" else INK,
                         fontweight="bold" if m_key == "REALM" else "normal",
                         pad=1.8,
@@ -304,9 +202,14 @@ def build_fig2(res_root: Path, out_dir: Path) -> None:
                         clip_on=False,
                     )
                 if c_idx == 0:
-                    ax.set_ylabel(r_lbl, fontsize=5.7, fontweight="bold", labelpad=2.5)
+                    ax.set_ylabel(
+                        r_lbl + "\nAuto Leiden",
+                        fontsize=5.7,
+                        fontweight="bold",
+                        labelpad=2.5,
+                    )
 
-            if tag == "HER2_H1":
+            if tag == H1:
                 fig.subplots_adjust(bottom=0.115)
                 handles = [
                     plt.Line2D(
@@ -348,56 +251,23 @@ def build_fig2(res_root: Path, out_dir: Path) -> None:
             "FABP4",
         ]
         genes_present = [g for g in genes_ord if g in set(dot_df["gene"])]
-        h1_doms = meta_uni["HER2_H1__domains"]
+        h1_doms = maps.domains(H1)
         heldout_set = set(dot_df[dot_df["is_hvg"] == 0]["gene"])
-        # Use exact auto_leiden matched-domain rows exported alongside Fig. 3b
         z_lut = {}
-        if "domain" in dot_df.columns:
-            for gn, grp in dot_df.groupby("gene"):
-                mu = float(grp["mean_expr"].mean())
-                sd = float(grp["mean_expr"].std(ddof=0)) + 1e-12
-                for row in grp.itertuples():
-                    z_lut[(str(row.domain), gn)] = (
-                        (float(row.mean_expr) - mu) / sd,
-                        float(row.pct_expr),
-                    )
-            doms_avail = [
-                d for d in h1_doms if any((d, g) in z_lut for g in genes_present)
-            ]
-            xs, ys, szs, cols_c = [], [], [], []
-            for yi, dname in enumerate(doms_avail):
-                for xi, gn in enumerate(genes_present):
-                    if (dname, gn) in z_lut:
-                        mz, fp = z_lut[(dname, gn)]
-                        xs.append(xi)
-                        ys.append(yi)
-                        szs.append(6.5 + 42.0 * fp)
-                        cols_c.append(np.clip(mz, -1.6, 1.6))
-        else:
-            doms_avail = h1_doms
-            yt_h1 = npz_uni["HER2_H1__y_true"]
-            yp_h1 = npz_uni["HER2_H1__REALM__pred"]
-            up_h1 = np.unique(yp_h1)
-            cm_h1 = np.zeros((len(h1_doms), len(up_h1)), dtype=np.int64)
-            for ti in range(len(h1_doms)):
-                mt = yt_h1 == ti
-                for pi, pv in enumerate(up_h1):
-                    cm_h1[ti, pi] = int(np.sum(mt & (yp_h1 == pv)))
-            r_h1, c_h1 = linear_sum_assignment(-cm_h1)
-            dom_to_cl = {int(r): int(up_h1[c]) for r, c in zip(r_h1, c_h1)}
-            for gn, grp in dot_df.groupby("gene"):
-                mu = float(grp["mean_expr"].mean())
-                sd = float(grp["mean_expr"].std(ddof=0)) + 1e-12
-                for row in grp.itertuples():
-                    z_lut[(int(row.cluster), gn)] = (
-                        (float(row.mean_expr) - mu) / sd,
-                        float(row.pct_expr),
-                    )
-            xs, ys, szs, cols_c = [], [], [], []
-            for yi in range(len(h1_doms)):
-                cl_id = dom_to_cl[yi]
-                for xi, gn in enumerate(genes_present):
-                    mz, fp = z_lut[(cl_id, gn)]
+        for gn, grp in dot_df.groupby("gene"):
+            mu = float(grp["mean_expr"].mean())
+            sd = float(grp["mean_expr"].std(ddof=0)) + 1e-12
+            for row in grp.itertuples():
+                z_lut[(str(row.domain), gn)] = (
+                    (float(row.mean_expr) - mu) / sd,
+                    float(row.pct_expr),
+                )
+        doms_avail = [d for d in h1_doms if any((d, g) in z_lut for g in genes_present)]
+        xs, ys, szs, cols_c = [], [], [], []
+        for yi, dname in enumerate(doms_avail):
+            for xi, gn in enumerate(genes_present):
+                if (dname, gn) in z_lut:
+                    mz, fp = z_lut[(dname, gn)]
                     xs.append(xi)
                     ys.append(yi)
                     szs.append(6.5 + 42.0 * fp)
@@ -432,7 +302,7 @@ def build_fig2(res_root: Path, out_dir: Path) -> None:
         fig.text(
             0.512,
             0.960,
-            "HER2 H1 markers (*held-out non-HVG)",
+            "HER2 H1 markers (*non-HVG)",
             ha="center",
             va="top",
             fontsize=6.1,
@@ -491,8 +361,8 @@ def build_fig2(res_root: Path, out_dir: Path) -> None:
             top=0.740,
             bottom=0.145,
         )
-        coords_hb = npz_cpu["HBRC1__coords"]
-        kw_hb = meta_ext["HBRC1__kw"]
+        coords_hb = maps.coords(HB)
+        kw_hb = markers[markers["sample"] == HB].set_index("gene").to_dict("index")
         hb_specs = [
             ("KRT8", "Invasive IDC"),
             ("TFF3", "DCIS / LCIS"),
@@ -502,7 +372,7 @@ def build_fig2(res_root: Path, out_dir: Path) -> None:
         last_sc = None
         for idx, (mg, niche_lbl) in enumerate(hb_specs):
             ax_m = fig.add_subplot(gs[0, idx])
-            vals = npz_hb_mk[f"HBRC1__marker_{mg}"]
+            vals = maps.arrays[f"{HB}__marker_{mg}"]
             hi = float(np.quantile(vals, 0.98)) + 1e-6
             last_sc = ax_m.scatter(
                 coords_hb[:, 0],
@@ -552,7 +422,7 @@ def build_fig2(res_root: Path, out_dir: Path) -> None:
         fig.text(
             0.445,
             0.960,
-            "HBRC1 held-out non-HVG compartment markers*",
+            "HBRC1 non-HVG compartment markers*",
             ha="center",
             va="top",
             fontsize=6.1,
@@ -569,37 +439,7 @@ def build_fig2(res_root: Path, out_dir: Path) -> None:
         p_e = save_panel(fig, tmp / "f3e.pdf")
 
         # Independent Pareto trade-off panels f (domain splitting) and g (internal fragmentation)
-        scan_df = pd.read_table(uni_dir / "part2b_structure_scan_g5.tsv")
-        tscan_df = pd.read_table(
-            res_root / "tessera_comparison" / "tessera_structure_scan.tsv"
-        ).rename(columns={"resolution": "res"})
-        nc10 = [
-            "Br5595",
-            "Br8100",
-            "HER2_A",
-            "HER2_B",
-            "HER2_C",
-            "HER2_D",
-            "HER2_E",
-            "HER2_F",
-            "HER2_G",
-            "HER2_H",
-        ]
-        tscan_df = tscan_df[tscan_df["donor"].isin(nc10)]
-        sc_cols = [
-            "sample",
-            "donor",
-            "seed",
-            "method",
-            "res",
-            "island_iou",
-            "split",
-            "false_cut",
-            "k",
-        ]
-        comb = pd.concat(
-            [scan_df[sc_cols], tscan_df[sc_cols]], ignore_index=True
-        ).dropna(subset=["island_iou"])
+        comb = pd.read_table(maps.path / "scan.tsv").dropna(subset=["island_iou"])
         agg = (
             comb.groupby(["method", "res", "donor", "sample"])[
                 ["island_iou", "split", "false_cut", "k"]
@@ -676,7 +516,8 @@ def build_fig2(res_root: Path, out_dir: Path) -> None:
             xticks: List[float],
             show_ylab: bool,
         ):
-            fig_p, ax_p = plt.subplots(figsize=(3.52, 1.48))
+            fig_p = plt.figure(figsize=(3.52, 1.48))
+            ax_p = fig_p.add_axes([0.145, 0.23, 0.835, 0.61])
             for m, lbl, col, ls, lw, mk, ms, zo in specs:
                 s = agg[agg["method"] == m].sort_values("res")
                 ax_p.plot(
@@ -714,14 +555,130 @@ def build_fig2(res_root: Path, out_dir: Path) -> None:
             )
             ax_p.set_xlim(*xlim)
             ax_p.set_xticks(xticks)
-            ax_p.set_ylim(0.082, 0.518)
+            ax_p.set_ylim(0.082, 0.54)
             ax_p.set_yticks([0.10, 0.20, 0.30, 0.40, 0.50])
             ax_p.tick_params(labelsize=5.3)
-            ax_p.set_xlabel(xlabel, fontsize=5.6, labelpad=1.8)
             ax_p.set_ylabel("Small-region IoU" if show_ylab else "", fontsize=5.8)
-            ax_p.set_title(ttl, fontsize=6.1, pad=3.8)
             ax_p.grid(True, linestyle="-", alpha=0.8)
             ax_p.set_axisbelow(True)
+            fig_p.text(
+                0.562,
+                0.04,
+                xlabel,
+                ha="center",
+                va="bottom",
+                fontsize=5.6,
+                color=INK,
+            )
+            fig_p.text(
+                0.562,
+                0.955,
+                ttl,
+                ha="center",
+                va="top",
+                fontsize=6.1,
+                color=INK,
+            )
+            return fig_p
+
+        def _make_pareto_broken(
+            xcol: str,
+            xscale: float,
+            xlabel: str,
+            ttl: str,
+            left_lim: Tuple[float, float],
+            left_ticks: List[float],
+            right_lim: Tuple[float, float],
+            right_ticks: List[float],
+            show_ylab: bool,
+        ):
+            fig_p = plt.figure(figsize=(3.52, 1.48))
+            gs_p = gridspec.GridSpec(
+                1,
+                2,
+                figure=fig_p,
+                width_ratios=[3.85, 1.10],
+                wspace=0.06,
+                left=0.095,
+                right=0.980,
+                top=0.84,
+                bottom=0.23,
+            )
+            ax_l = fig_p.add_subplot(gs_p[0, 0])
+            ax_r = fig_p.add_subplot(gs_p[0, 1], sharey=ax_l)
+            for ax_cur in (ax_l, ax_r):
+                for m, lbl, col, ls, lw, mk, ms, zo in specs:
+                    s = agg[agg["method"] == m].sort_values("res")
+                    ax_cur.plot(
+                        s[xcol].to_numpy() * xscale,
+                        s["island_iou"].to_numpy(),
+                        color=col,
+                        linestyle=ls,
+                        linewidth=lw,
+                        marker=mk,
+                        markersize=ms,
+                        markeredgecolor="white" if mk != "x" else col,
+                        markeredgewidth=0.32,
+                        alpha=0.95 if m in ("REALM", "Initial") else 0.80,
+                        label=lbl,
+                        zorder=zo,
+                    )
+                ax_cur.set_ylim(0.082, 0.54)
+                ax_cur.set_yticks([0.10, 0.20, 0.30, 0.40, 0.50])
+                ax_cur.tick_params(labelsize=5.3)
+                ax_cur.grid(True, linestyle="-", alpha=0.8)
+                ax_cur.set_axisbelow(True)
+            ax_l.set_xlim(*left_lim)
+            ax_l.set_xticks(left_ticks)
+            ax_r.set_xlim(*right_lim)
+            ax_r.set_xticks(right_ticks)
+            ax_l.spines["right"].set_visible(False)
+            ax_r.spines["left"].set_visible(False)
+            ax_r.tick_params(axis="y", left=False, labelleft=False)
+            d = 0.024
+            dx_l = 0.011
+            dx_r = dx_l * (3.85 / 1.10)
+            kw_b = dict(color="#64748B", lw=0.65, clip_on=False, zorder=10)
+            ax_l.plot((1 - dx_l, 1 + dx_l), (-d, +d), transform=ax_l.transAxes, **kw_b)
+            ax_r.plot((-dx_r, +dx_r), (-d, +d), transform=ax_r.transAxes, **kw_b)
+            ax_l.annotate(
+                "Better",
+                xy=(0.03, 0.94),
+                xytext=(0.08, 0.82),
+                xycoords="axes fraction",
+                textcoords="axes fraction",
+                ha="left",
+                va="top",
+                fontsize=5.2,
+                color=INK,
+                fontweight="bold",
+                arrowprops={
+                    "arrowstyle": "->",
+                    "color": INK,
+                    "lw": 0.95,
+                    "shrinkA": 1,
+                    "shrinkB": 1,
+                },
+            )
+            ax_l.set_ylabel("Small-region IoU" if show_ylab else "", fontsize=5.8)
+            fig_p.text(
+                0.538,
+                0.04,
+                xlabel,
+                ha="center",
+                va="bottom",
+                fontsize=5.6,
+                color=INK,
+            )
+            fig_p.text(
+                0.538,
+                0.955,
+                ttl,
+                ha="center",
+                va="top",
+                fontsize=6.1,
+                color=INK,
+            )
             return fig_p
 
         p_f = save_panel(
@@ -737,13 +694,15 @@ def build_fig2(res_root: Path, out_dir: Path) -> None:
             tmp / "f3f.pdf",
         )
         p_g = save_panel(
-            _make_pareto(
+            _make_pareto_broken(
                 "false_cut",
                 100.0,
                 "Within-class false-cut rate (%, lower = more coherent)",
                 "Small-region recovery vs internal fragmentation",
-                (-1.2, 40.2),
-                [0, 10, 20, 30, 40],
+                (-1.5, 38.0),
+                [0, 10, 20, 30],
+                (41.0, 76.5),
+                [45, 60, 75],
                 False,
             ),
             tmp / "f3g.pdf",

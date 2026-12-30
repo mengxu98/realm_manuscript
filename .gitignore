@@ -1,6 +1,5 @@
 __pycache__/
 *.pyc
-.DS_Store
 .build/
 *.so
 *.dylib
@@ -10,3 +9,4 @@ figures/
 results/mechanism_biology/histology/
 results/balance/qc/*.jpg
 results/structure/pairs.tsv
+results/**/*.npz

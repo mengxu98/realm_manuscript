@@ -10,27 +10,23 @@ from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import anndata as ad
-import igraph as ig
-import leidenalg
 import numpy as np
 import pandas as pd
-import scanpy as sc
 from scipy import sparse
 from scipy.optimize import linear_sum_assignment
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
-from sklearn.cluster import AgglomerativeClustering, KMeans
 from sklearn.decomposition import PCA
 from sklearn.metrics import (
     adjusted_rand_score,
     average_precision_score,
     normalized_mutual_info_score,
     roc_auc_score,
-    silhouette_score,
 )
-from sklearn.mixture import GaussianMixture
 
 import realm as realm_pkg
+from check_environment import feature_mask, require_frozen_realm
+from g5_protocol import fuzzy_graph, predict
 
 
 def _require_official_py_realm() -> str:
@@ -39,133 +35,10 @@ def _require_official_py_realm() -> str:
     if ver is None or fn is None:
         raise RuntimeError(
             "Imported 'realm' is not the official py-realm package (check that code/methods is not shadowing py-realm on PYTHONPATH). "
-            "Install py-realm via: pip install git+https://github.com/mengxu98/py-realm.git"
+            "Install the verified py-realm checkout as described in the repository README."
         )
+    require_frozen_realm()
     return str(ver)
-
-
-def _umap_fuzzy_igraph(
-    Z: np.ndarray, n_neighbors: int = 15, seed: int = 11
-) -> ig.Graph:
-    tmp = ad.AnnData(X=np.asarray(Z, dtype=np.float32))
-    k_eff = min(int(n_neighbors), max(2, tmp.n_obs - 1))
-    sc.pp.neighbors(
-        tmp, n_neighbors=k_eff, use_rep="X", metric="euclidean", random_state=int(seed)
-    )
-    conn = tmp.obsp["connectivities"].tocsr()
-    conn = (0.5 * (conn + conn.T)).tocoo()
-    mask = conn.row < conn.col
-    edges = list(zip(conn.row[mask].tolist(), conn.col[mask].tolist()))
-    weights = conn.data[mask].astype(float).tolist()
-    g = ig.Graph(n=tmp.n_obs, edges=edges, directed=False)
-    g.es["weight"] = weights
-    return g
-
-
-def _leiden_auto(
-    Z: np.ndarray,
-    g: ig.Graph,
-    seed: int = 11,
-    resolutions: Sequence[float] = (0.2, 0.4, 0.6, 0.8, 1.0, 1.2),
-) -> Tuple[np.ndarray, float, float]:
-    n = Z.shape[0]
-    sub_idx = np.arange(n)
-    if n > 2000:
-        sub_idx = np.random.default_rng(int(seed)).choice(n, size=2000, replace=False)
-    best_labels = np.zeros(n, dtype=np.int64)
-    best_score = -2.0
-    best_res = float(resolutions[0])
-    for res in resolutions:
-        part = leidenalg.find_partition(
-            g,
-            leidenalg.RBConfigurationVertexPartition,
-            weights="weight",
-            resolution_parameter=float(res),
-            seed=int(seed),
-        )
-        cand = np.asarray(part.membership, dtype=np.int64)
-        n_u = len(np.unique(cand[sub_idx]))
-        if n_u < 2 or n_u >= len(sub_idx):
-            score = -1.5
-        else:
-            score = float(silhouette_score(Z[sub_idx], cand[sub_idx], metric="cosine"))
-        if score > best_score:
-            best_score = score
-            best_labels = cand
-            best_res = float(res)
-    return best_labels, best_res, best_score
-
-
-def _leiden_exact_k(
-    Z: np.ndarray,
-    g: ig.Graph,
-    target_k: int,
-    seed: int = 11,
-) -> Tuple[np.ndarray, int, float, str]:
-    n = Z.shape[0]
-    k_req = min(int(target_k), n)
-    lo_log, hi_log = -5.0, 1.0
-    best_labels = np.zeros(n, dtype=np.int64)
-    best_res = 0.5
-    best_diff = 10**9
-    for _ in range(24):
-        mid_log = 0.5 * (lo_log + hi_log)
-        mid = float(10.0**mid_log)
-        part = leidenalg.find_partition(
-            g,
-            leidenalg.RBConfigurationVertexPartition,
-            weights="weight",
-            resolution_parameter=mid,
-            seed=int(seed),
-        )
-        cand = np.asarray(part.membership, dtype=np.int64)
-        k_found = int(len(np.unique(cand)))
-        diff = abs(k_found - k_req)
-        if diff < best_diff or (
-            diff == best_diff
-            and k_found >= k_req
-            and int(len(np.unique(best_labels))) < k_req
-        ):
-            best_diff = diff
-            best_labels = cand
-            best_res = mid
-        if k_found == k_req:
-            break
-        if k_found < k_req:
-            lo_log = mid_log
-        else:
-            hi_log = mid_log
-    raw_k = int(len(np.unique(best_labels)))
-    post = "none"
-    uniq = np.unique(best_labels)
-    if len(uniq) > k_req:
-        post = "ward_centroid_merge"
-        centroids = np.vstack([np.mean(Z[best_labels == u], axis=0) for u in uniq])
-        agg = AgglomerativeClustering(n_clusters=k_req, linkage="ward").fit_predict(
-            centroids
-        )
-        remap = {int(u): int(agg[i]) for i, u in enumerate(uniq)}
-        best_labels = np.array([remap[int(v)] for v in best_labels], dtype=np.int64)
-    elif len(uniq) < k_req:
-        post = "kmeans_split"
-        cur = best_labels.copy()
-        while len(np.unique(cur)) < k_req:
-            vals, cnts = np.unique(cur, return_counts=True)
-            largest = vals[int(np.argmax(cnts))]
-            idx = np.where(cur == largest)[0]
-            if len(idx) < 2:
-                break
-            sub = KMeans(n_clusters=2, n_init=10, random_state=int(seed)).fit_predict(
-                Z[idx]
-            )
-            new_id = int(np.max(cur)) + 1
-            if np.all(sub == sub[0]):
-                cur[idx[len(idx) // 2 :]] = new_id
-            else:
-                cur[idx[sub == 1]] = new_id
-        best_labels = cur
-    _, inv = np.unique(best_labels, return_inverse=True)
-    return inv.astype(np.int64), raw_k, best_res, post
 
 
 def _spatial_adj(coords: np.ndarray) -> sparse.csr_matrix:
@@ -365,7 +238,7 @@ def _extract_matrix(
     adata: ad.AnnData,
 ) -> Tuple[np.ndarray, Optional[np.ndarray], np.ndarray]:
     if "highly_variable" in adata.var.columns:
-        sub = adata[:, np.asarray(adata.var["highly_variable"].values, dtype=bool)]
+        sub = adata[:, feature_mask(adata)]
     else:
         sub = adata
     X = sub.X.toarray() if sparse.issparse(sub.X) else np.asarray(sub.X)
@@ -391,38 +264,10 @@ def evaluate_embedding_all_heads(
     heads: Sequence[str],
 ) -> List[Dict[str, object]]:
     k_true = int(len(np.unique(y_true)))
-    g = (
-        _umap_fuzzy_igraph(Z, n_neighbors=15, seed=seed)
-        if any("leiden" in h for h in heads)
-        else None
-    )
+    g = fuzzy_graph(Z, seed=seed) if any("leiden" in h for h in heads) else None
     rows: List[Dict[str, object]] = []
     for proto in heads:
-        if proto == "auto_leiden":
-            pred, res, sil = _leiden_auto(Z, g, seed=seed)
-            raw_k, post = int(len(np.unique(pred))), "none"
-        elif proto == "exact_leiden":
-            pred, raw_k, res, post = _leiden_exact_k(Z, g, target_k=k_true, seed=seed)
-            sil = np.nan
-        elif proto == "gmm_oracle_k":
-            gmm = GaussianMixture(
-                n_components=min(k_true, len(Z)),
-                covariance_type="diag",
-                n_init=5,
-                reg_covar=1e-5,
-                random_state=int(seed),
-            )
-            pred = gmm.fit_predict(Z).astype(np.int64)
-            raw_k, res, sil, post = int(len(np.unique(pred))), np.nan, np.nan, "none"
-        elif proto == "kmeans_oracle_k":
-            km = KMeans(
-                n_clusters=min(k_true, len(Z)), n_init=15, random_state=int(seed)
-            )
-            pred = km.fit_predict(Z).astype(np.int64)
-            raw_k, res, sil, post = int(len(np.unique(pred))), np.nan, np.nan, "none"
-        else:
-            raise ValueError(f"Unknown protocol: {proto}")
-
+        pred, raw_k, res, sil, post = predict(Z, g, proto, seed, k_true)
         met = _partition_metrics(y_true, pred, adj)
         row = dict(
             sample=sample,
@@ -430,7 +275,7 @@ def evaluate_embedding_all_heads(
             donor=donor,
             seed=int(seed),
             method=method,
-            graph="G5_umap_fuzzy",
+            graph="G5_umap_fuzzy" if "leiden" in proto else "none",
             protocol=proto,
             n_clusters=met["k"],
             raw_k=raw_k,
@@ -444,7 +289,6 @@ def evaluate_embedding_all_heads(
 
 
 def main() -> None:
-    ver = _require_official_py_realm()
     parser = argparse.ArgumentParser(
         description="Run unified G5 benchmark with official py-realm."
     )
@@ -459,6 +303,7 @@ def main() -> None:
         help="Run fast smoke suite (REALM, Init_dual, Initial, PCA; auto & exact Leiden).",
     )
     args = parser.parse_args()
+    ver = _require_official_py_realm()
 
     proc_dir = args.data_root / "processed"
     h5ads = sorted(proc_dir.rglob("*.h5ad"))
@@ -536,8 +381,8 @@ def main() -> None:
                     n_comp_ok=int(
                         res_full.n_components_final == res_full.n_components_init
                     ),
-                    n_edge_rej=0,
-                    n_step_rej=0,
+                    n_edge_rej=np.nan,
+                    n_step_rej=np.nan,
                     p_changed=np.nan,
                     wall=w_full,
                 )
@@ -556,15 +401,12 @@ def main() -> None:
                 )
             )
 
-            # 2. Initial (t=0, no dual readout) and Init_dual (t=0, same dual readout) using matched calibrated (omega_eff, lam_eff)
             for tag, dual_mode in [("Initial", "none"), ("Init_dual", "zm_z")]:
                 t0 = time.perf_counter()
                 res_init = realm_pkg.realm(
                     X,
                     coords=coords,
                     d=min(args.d, X.shape[0] - 1, X.shape[1]),
-                    omega=float(res_full.omega_eff),
-                    lam=float(res_full.lam_eff),
                     max_iters=1,
                     dual_readout=dual_mode,
                     seed=int(seed),
@@ -600,8 +442,8 @@ def main() -> None:
                         n_comp_ok=int(
                             res_init.n_components_final == res_init.n_components_init
                         ),
-                        n_edge_rej=0,
-                        n_step_rej=0,
+                        n_edge_rej=np.nan,
+                        n_step_rej=np.nan,
                         p_changed=np.nan,
                         wall=w_init,
                     )

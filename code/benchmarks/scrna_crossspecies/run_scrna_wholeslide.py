@@ -19,6 +19,7 @@ import umap
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO_ROOT / "code" / "benchmarks"))
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
@@ -28,7 +29,8 @@ from baselines.classical_manifold import (
     run_pca_baseline,
 )
 from baselines.spatial_linear import run_banksy, run_graphpca
-from eval.clustering_heads import cluster_embedding
+from check_environment import feature_mask
+from g5_protocol import fuzzy_graph, named_head
 from eval.metrics import compute_classification_metrics
 from eval.stavag_verification import evaluate_stavag_heldout_boundaries
 import realm as realm_pkg
@@ -203,7 +205,7 @@ def prepare_and_run_pbmc3k(
         flush=True,
     )
 
-    hv = np.asarray(adata.var["highly_variable"].values, dtype=bool)
+    hv = feature_mask(adata)
     X_sub = adata.X[:, hv]
     X_sc = (
         X_sub.toarray().astype(np.float64)
@@ -251,10 +253,9 @@ def prepare_and_run_pbmc3k(
                     "embed_wall_seconds": wsec,
                 }
             )
+            graph = fuzzy_graph(Z, seed=seed)
             for hmode in heads:
-                y_pred, hmeta = cluster_embedding(
-                    Z, mode=hmode, n_clusters=n_sc, seed=seed
-                )
+                y_pred, hmeta = named_head(Z, graph, hmode, n_sc, seed)
                 k_found = int(hmeta["n_clusters_found"])
                 if hmode in ("leiden_exact_k", "gmm_oracle_k", "kmeans_oracle_k"):
                     assert k_found == n_sc
@@ -426,13 +427,13 @@ def prepare_and_run_wholeslide_xenium(
 
     methods = ["CLARIM", "CLARIM-Open", "BANKSY", "GraphPCA", "CellCharter"]
     seeds = [11, 19, 29]
-    heads = ("gmm_oracle_k", "kmeans_oracle_k", "leiden_exact_k")
+    heads = ("gmm_oracle_k", "kmeans_oracle_k", "leiden_exact_k", "leiden_estimated_k")
     rows: List[Dict[str, object]] = []
 
     for tag, h5p in built:
         adata = ad.read_h5ad(h5p)
-        hv = np.asarray(adata.var["highly_variable"].values, dtype=bool)
-        st_mask = np.asarray(adata.var["stavag_heldout"].values, dtype=bool)
+        hv = feature_mask(adata)
+        st_mask = feature_mask(adata, "stavag_heldout")
         assert not np.any(hv & st_mask)
         X_sub = adata.X[:, hv]
         X = (
@@ -482,14 +483,16 @@ def prepare_and_run_wholeslide_xenium(
                     f"EMBED_WS {tag} {method} seed={seed} n={adata.n_obs} wall={wsec:.2f}s rss={rss_mb:.1f}MB cg={res.get('total_cg_iters', 0)} mono={res.get('energy_monotone', True)}",
                     flush=True,
                 )
+                graph_start = time.perf_counter()
+                graph = fuzzy_graph(Z, seed=seed)
+                graph_s = time.perf_counter() - graph_start
                 for hmode in heads:
                     t_c0 = time.perf_counter()
-                    y_pred, hmeta = cluster_embedding(
-                        Z, mode=hmode, n_clusters=n_true, seed=seed
-                    )
+                    y_pred, hmeta = named_head(Z, graph, hmode, n_true, seed)
                     csec = float(time.perf_counter() - t_c0)
                     k_found = int(hmeta["n_clusters_found"])
-                    assert k_found == n_true
+                    if hmode != "leiden_estimated_k":
+                        assert k_found == n_true
                     cm = compute_classification_metrics(
                         y_true, y_pred, thin_fraction_threshold=thin_thr
                     )
@@ -518,6 +521,7 @@ def prepare_and_run_wholeslide_xenium(
                             ),
                             "stavag_adj_r2": float(sm["stavag_adj_r2"]),
                             "embed_wall_seconds": wsec,
+                            "graph_wall_seconds": graph_s if "leiden" in hmode else 0.0,
                             "cluster_wall_seconds": csec,
                             "peak_rss_mb": rss_mb,
                             "total_cg_iters": int(res.get("total_cg_iters", 0)),

@@ -1,5 +1,4 @@
 import os
-from collections import defaultdict
 import json
 import math
 import sys
@@ -16,6 +15,7 @@ Image.MAX_IMAGE_PIXELS = None
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "code" / "functions"))
 
+from partitions import PartitionMaps, HER2, DLPFC
 from thisplot import PdfPanel, assemble_pdf_figure, measure_aspect
 from style import (
     BLUE_MAIN,
@@ -23,10 +23,7 @@ from style import (
     GRAY_LIGHT,
     INK,
     METHOD_COLORS,
-    NAVY,
-    ORANGE,
     TEAL,
-    read_tsv,
     save_panel,
     setup_arial,
 )
@@ -101,84 +98,36 @@ def _load_dlpfc_crop(
 
 
 def build_figs3(res_root: Path, out_dir: Path) -> None:
-    benchmark_dir = res_root / "benchmark_runs"
-    mech_dir = res_root / "mechanism_biology"
-    hist_dir = mech_dir / "histology"
-    sp_dir = res_root / "spatial_benchmark"
-
-    gal_npz = np.load(benchmark_dir / "gallery_spatial.npz")
-    s3_fix = np.load(res_root / "unified_g5" / "viz_s3_s5_fix.npz")
-    gal_meta = json.loads((benchmark_dir / "gallery_spatial_meta.json").read_text())
-    all_g5 = pd.read_table(
-        res_root / "unified_g5" / "unified_26sections_all_methods_g5.tsv"
-    )
-    p1_g5 = pd.read_table(res_root / "unified_g5" / "part1_core_g5_scores.tsv")
-
-    def _s3_f1(sample: str, mkey: str, proto: str) -> float:
-        if mkey == "wo_edge":
-            sub = p1_g5[
-                (p1_g5["sample"] == sample)
-                & (p1_g5["method"] == "Fixed_graph")
-                & (p1_g5["protocol"] == proto)
-            ]
-            return float(sub["macro"].mean())
-        lut = {"static": "Initial", "BANKSY": "BANKSY_0.2"}
-        m = lut.get(mkey, mkey)
-        sub = all_g5[
-            (all_g5["sample"] == sample)
-            & (all_g5["method"] == m)
-            & (all_g5["protocol"] == proto)
-        ]
-        return float(sub["macro"].mean())
-
-    her2_color_map = {
-        "adipose tissue": "#E69F00",
-        "breast glands": "#56B4E9",
-        "cancer in situ": "#009E73",
-        "connective tissue": "#CC79A7",
-        "immune infiltrate": "#D55E00",
-        "invasive cancer": "#0072B2",
-    }
-    her2_all_doms = list(her2_color_map.keys())
-    dlpfc_color_map = {
-        "L1": "#1B9E77",
-        "L2": "#D95F02",
-        "L3": "#7570B3",
-        "L4": "#E7298A",
-        "L5": "#66A61E",
-        "L6": "#E6AB02",
-        "WM": "#2177B8",
-    }
-    dlpfc_all_doms = list(dlpfc_color_map.keys())
+    hist_dir = res_root / "mechanism_biology" / "histology"
+    maps = PartitionMaps(res_root)
+    all_g5 = pd.read_table(maps.path / "scores.tsv")
+    her2_all_doms = list(HER2)
+    dlpfc_all_doms = list(DLPFC)
 
     with tempfile.TemporaryDirectory(prefix="realm_figs5_") as td:
         tmp = Path(td)
 
         h_slices = [
-            ("her2_G2", "G2", "HER2 G2\n(402, $K$=6)"),
-            ("her2_C1", "C1", "HER2 C1\n(165, $K$=3)"),
-            ("her2_A1", "A1", "HER2 A1\n(340, $K$=5)"),
-            ("her2_B1", "B1", "HER2 B1\n(268, $K$=4)"),
+            ("her2st_G2", "G2", "HER2 G2\n(402, $K$=6)"),
+            ("her2st_C1", "C1", "HER2 C1\n(165, $K$=3)"),
+            ("her2st_A1", "A1", "HER2 A1\n(340, $K$=5)"),
+            ("her2st_B1", "B1", "HER2 B1\n(268, $K$=4)"),
         ]
         h_cols = [
             ("HE", "H&E"),
             ("GT", "Ground Truth"),
             ("CellCharter", "CellCharter"),
             ("GraphPCA", "GraphPCA"),
-            ("wo_edge", "Fixed graph"),
+            ("Fixed_graph", "Fixed graph"),
             ("REALM", "REALM"),
         ]
         fig, axes = plt.subplots(
-            4, 6, figsize=(7.4, 3.30), gridspec_kw={"wspace": 0.035, "hspace": 0.14}
+            4, 6, figsize=(7.4, 3.71), gridspec_kw={"wspace": 0.035, "hspace": 0.31}
         )
         for r_idx, (tag, sid, r_lbl) in enumerate(h_slices):
             img_arr, coords, (x0, x1, y1, y0) = _load_her2_crop(
-                hist_dir, sid, gal_npz[f"{tag}__coords"]
+                hist_dir, sid, maps.coords(tag)
             )
-            y_true = gal_npz[f"{tag}__y_true"]
-            doms = gal_meta[f"{tag}__domains"]
-            mts = gal_meta[f"{tag}__metrics"]
-            pal = [her2_color_map.get(d, "#888888") for d in doms]
             for c_idx, (m_key, m_title) in enumerate(h_cols):
                 ax = axes[r_idx, c_idx]
                 if m_key == "HE":
@@ -191,30 +140,12 @@ def build_figs3(res_root: Path, out_dir: Path) -> None:
                         sp.set_edgecolor("#CBD5E1")
                         sp.set_linewidth(0.45)
                 else:
-                    lbls = (
-                        y_true
-                        if m_key == "GT"
-                        else (
-                            s3_fix[f"{tag}__{m_key}__pred"]
-                            if f"{tag}__{m_key}__pred" in s3_fix
-                            else gal_npz[f"{tag}__{m_key}__pred"]
-                        )
-                    )
-                    if m_key == "GT":
+                    result = maps.draw(ax, tag, "exact_leiden", m_key, 5, coords)
+                    if result is None:
                         sub_t = m_title if r_idx == 0 else ""
                     else:
-                        sc_s = (
-                            f"F1={_s3_f1(f'her2st_{sid}', m_key, 'exact_leiden'):.2f}"
-                        )
-                        sub_t = f"{m_title}\n{sc_s}" if r_idx == 0 else sc_s
-                    ax.scatter(
-                        coords[:, 0],
-                        coords[:, 1],
-                        c=[pal[int(v) % len(pal)] for v in lbls],
-                        s=5.0,
-                        linewidths=0,
-                        rasterized=True,
-                    )
+                        score = f"F1={result.macro:.3f}"
+                        sub_t = f"{m_title}\n{score}" if r_idx == 0 else score
                     for sp in ax.spines.values():
                         sp.set_visible(False)
                 ax.set_xlim(x0, x1)
@@ -225,7 +156,7 @@ def build_figs3(res_root: Path, out_dir: Path) -> None:
                 tcol = (
                     BLUE_MAIN
                     if m_key == "REALM"
-                    else (TEAL if m_key == "wo_edge" else INK)
+                    else (TEAL if m_key == "Fixed_graph" else INK)
                 )
                 if sub_t:
                     ax.set_title(
@@ -233,12 +164,17 @@ def build_figs3(res_root: Path, out_dir: Path) -> None:
                         fontsize=5.6,
                         color=tcol,
                         fontweight="bold"
-                        if m_key in ("REALM", "wo_edge")
+                        if m_key in ("REALM", "Fixed_graph")
                         else "normal",
                         pad=1.6,
                     )
                 if c_idx == 0:
-                    ax.set_ylabel(r_lbl, fontsize=5.6, fontweight="bold", labelpad=2.8)
+                    ax.set_ylabel(
+                        r_lbl + "\nTarget-K Leiden",
+                        fontsize=5.6,
+                        fontweight="bold",
+                        labelpad=2.8,
+                    )
         fig.subplots_adjust(bottom=0.065)
         h_leg = [
             plt.Line2D(
@@ -246,7 +182,7 @@ def build_figs3(res_root: Path, out_dir: Path) -> None:
                 [0],
                 marker="o",
                 color="w",
-                markerfacecolor=her2_color_map[d],
+                markerfacecolor=HER2[d],
                 markersize=2.9,
                 label=d,
             )
@@ -265,29 +201,25 @@ def build_figs3(res_root: Path, out_dir: Path) -> None:
         p_a = save_panel(fig, tmp / "fs3a.pdf")
 
         d_slices = [
-            ("dlpfc_151670", "151670", "DLPFC 151670\n(Br5595, $K$=5)"),
-            ("dlpfc_151675", "151675", "DLPFC 151675\n(Br8100, $K$=7)"),
+            ("maynard_dlpfc_151670", "151670", "DLPFC 151670\n(Br5595, $K$=5)"),
+            ("maynard_dlpfc_151675", "151675", "DLPFC 151675\n(Br8100, $K$=7)"),
         ]
         d_cols = [
             ("HE", "H&E"),
             ("GT", "Ground Truth"),
             ("GraphPCA", "GraphPCA"),
-            ("BANKSY", "BANKSY (0.2)"),
+            ("BANKSY_0.2", "BANKSY (0.2)"),
             ("CellCharter", "CellCharter"),
-            ("static", "Initial ($t$ = 0)"),
+            ("Initial", "Initial ($t$ = 0)"),
             ("REALM", "REALM"),
         ]
         fig, axes = plt.subplots(
-            2, 7, figsize=(7.4, 1.98), gridspec_kw={"wspace": 0.035, "hspace": 0.14}
+            2, 7, figsize=(7.4, 2.11), gridspec_kw={"wspace": 0.035, "hspace": 0.31}
         )
         for r_idx, (tag, sid, r_lbl) in enumerate(d_slices):
             img_arr, coords, (x0, x1, y1, y0) = _load_dlpfc_crop(
-                hist_dir, sid, gal_npz[f"{tag}__coords"]
+                hist_dir, sid, maps.coords(tag)
             )
-            y_true = gal_npz[f"{tag}__y_true"]
-            doms = gal_meta[f"{tag}__domains"]
-            mts = gal_meta[f"{tag}__metrics"]
-            pal = [dlpfc_color_map.get(d, "#888888") for d in doms]
             for c_idx, (m_key, m_title) in enumerate(d_cols):
                 ax = axes[r_idx, c_idx]
                 if m_key == "HE":
@@ -300,28 +232,12 @@ def build_figs3(res_root: Path, out_dir: Path) -> None:
                         sp.set_edgecolor("#CBD5E1")
                         sp.set_linewidth(0.45)
                 else:
-                    lbls = (
-                        y_true
-                        if m_key == "GT"
-                        else (
-                            s3_fix[f"{tag}__{m_key}__pred"]
-                            if f"{tag}__{m_key}__pred" in s3_fix
-                            else gal_npz[f"{tag}__{m_key}__pred"]
-                        )
-                    )
-                    if m_key == "GT":
+                    result = maps.draw(ax, tag, "gmm_oracle_k", m_key, 0.85, coords)
+                    if result is None:
                         sub_t = m_title if r_idx == 0 else ""
                     else:
-                        sc_s = f"F1={_s3_f1(f'maynard_dlpfc_{sid}', m_key, 'gmm_oracle_k'):.2f}"
-                        sub_t = f"{m_title}\n{sc_s}" if r_idx == 0 else sc_s
-                    ax.scatter(
-                        coords[:, 0],
-                        coords[:, 1],
-                        c=[pal[int(v) % len(pal)] for v in lbls],
-                        s=0.85,
-                        linewidths=0,
-                        rasterized=True,
-                    )
+                        score = f"F1={result.macro:.3f}"
+                        sub_t = f"{m_title}\n{score}" if r_idx == 0 else score
                     for sp in ax.spines.values():
                         sp.set_visible(False)
                 ax.set_xlim(x0, x1)
@@ -338,7 +254,12 @@ def build_figs3(res_root: Path, out_dir: Path) -> None:
                         pad=1.6,
                     )
                 if c_idx == 0:
-                    ax.set_ylabel(r_lbl, fontsize=5.6, fontweight="bold", labelpad=2.8)
+                    ax.set_ylabel(
+                        r_lbl + "\nGMM, known K",
+                        fontsize=5.6,
+                        fontweight="bold",
+                        labelpad=2.8,
+                    )
         fig.subplots_adjust(bottom=0.095)
         d_leg = [
             plt.Line2D(
@@ -346,7 +267,7 @@ def build_figs3(res_root: Path, out_dir: Path) -> None:
                 [0],
                 marker="o",
                 color="w",
-                markerfacecolor=dlpfc_color_map[d],
+                markerfacecolor=DLPFC[d],
                 markersize=2.9,
                 label=d,
             )

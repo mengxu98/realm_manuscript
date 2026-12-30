@@ -32,9 +32,9 @@ def build_figs6(res_root: Path, out_dir: Path) -> None:
 
     uni = res_root / "unified_g5"
     pe = pd.read_table(uni / "part1_core_edges.tsv")
-    cscc = pd.read_table(uni / "summary_tableS9_cscc.tsv")
-    p1 = pd.read_table(uni / "part1_core_g5_scores.tsv")
-    s5 = pd.read_table(uni / "summary_tableS5.tsv").set_index("method")
+    cscc = pd.read_table(res_root / "g5_summary/cscc.tsv")
+    p1 = pd.read_table(res_root / "g5_frozen/internal_scores.tsv")
+    s5 = pd.read_table(res_root / "g5_summary/mechanisms.tsv").set_index("method")
     nc10 = [
         "Br5595",
         "Br8100",
@@ -89,6 +89,10 @@ def build_figs6(res_root: Path, out_dir: Path) -> None:
     m4["mean4"] = m4[
         ["auto_leiden", "exact_leiden", "gmm_oracle_k", "kmeans_oracle_k"]
     ].mean(axis=1)
+    tests = pd.read_table(res_root / "g5_summary/internal_tests.tsv")
+    cycle_p = tests.loc[
+        (tests.other == "Init_dual") & (tests.metric == "island_iou"), "p"
+    ].item()
     iou10 = s5.loc[dec_methods, "IoU_10"].to_dict()
 
     with tempfile.TemporaryDirectory(prefix="realm_figS6_") as td:
@@ -206,7 +210,7 @@ def build_figs6(res_root: Path, out_dir: Path) -> None:
             edgecolors="white",
             linewidths=0.4,
             zorder=4,
-            label="Leiden matched-$K$",
+            label="Leiden fixed $K$",
         )
         ax.scatter(
             v_km,
@@ -217,7 +221,7 @@ def build_figs6(res_root: Path, out_dir: Path) -> None:
             marker="s",
             linewidths=0.85,
             zorder=4,
-            label="$k$-means matched-$K$",
+            label="$k$-means fixed $K$",
         )
         ax.set_yticks(yc)
         ax.set_yticklabels(c_lbl, fontsize=5.6)
@@ -227,7 +231,7 @@ def build_figs6(res_root: Path, out_dir: Path) -> None:
         ax.set_ylim(-0.6, len(c_ord) - 0.4)
         ax.set_xlabel("Held-out marker $R^2$")
         ax.set_title(
-            "cSCC same-clusterer matched-$K$ (4 patients)", fontsize=6.5, pad=6
+            "cSCC automatic and fixed $K$ (4 patients)", fontsize=6.5, pad=6
         )
         ax.grid(axis="x", linestyle="-", alpha=0.8)
         ax.set_axisbelow(True)
@@ -245,7 +249,7 @@ def build_figs6(res_root: Path, out_dir: Path) -> None:
         )
         p_b = save_panel(fig, tmp / "fs6b.pdf")
 
-        # Panel c: Readout decoupling (7-cohort Auto F1 vs 10-donor small-region IoU)
+        # Panel c: Readout decoupling (7-cohort Auto F1 vs 9-donor small-region IoU)
         fig, ax1 = plt.subplots(figsize=(3.75, 2.30))
         pts = [
             (
@@ -254,10 +258,10 @@ def build_figs6(res_root: Path, out_dir: Path) -> None:
                 METHOD_COLORS["Initial"],
                 "o",
                 28,
-                (-0.003, -0.011),
+                (-0.005, 0.016),
                 "left",
             ),
-            ("Init_dual", "Init + dual", ORANGE, "s", 28, (0.005, -0.010), "left"),
+            ("Init_dual", "Init + dual", ORANGE, "s", 28, (0.005, -0.004), "left"),
             ("Core_noDual", "Pure iteration", TEAL, "^", 32, (-0.005, 0.006), "right"),
             ("Dual_XWg", "Raw-proj", GRAY_DARK, "D", 24, (-0.008, 0.004), "right"),
             ("REALM", "REALM (full)", BLUE_MAIN, "o", 38, (0.005, 0.009), "left"),
@@ -312,7 +316,7 @@ def build_figs6(res_root: Path, out_dir: Path) -> None:
             0.419,
             0.247,
             f"Dual only\n({d_f1_dual:+.3f} F1, {d_iou_dual:+.3f} IoU)",
-            fontsize=4.9,
+            fontsize=5.2,
             color=MUTED,
             ha="center",
             va="top",
@@ -321,9 +325,9 @@ def build_figs6(res_root: Path, out_dir: Path) -> None:
         d_f1_cyc = coords["REALM"][0] - coords["Init_dual"][0]
         d_iou_cyc = coords["REALM"][1] - coords["Init_dual"][1]
         ax1.text(
-            0.487,
-            0.287,
-            f"+ Cycle\n({d_f1_cyc:+.3f} F1,\n{d_iou_cyc:+.3f} IoU,\n$P$=0.012)",
+            0.502,
+            0.280,
+            f"+ Cycle\n({d_f1_cyc:+.3f} F1,\n{d_iou_cyc:+.3f} IoU,\n$P$={cycle_p:.3f})",
             fontsize=5.0,
             color=BLUE_MAIN,
             fontweight="bold",
@@ -357,7 +361,7 @@ def build_figs6(res_root: Path, out_dir: Path) -> None:
         ax1.set_xlim(0.368, 0.556)
         ax1.set_ylim(0.228, 0.386)
         ax1.set_xlabel("7-cohort automatic Leiden macro F1")
-        ax1.set_ylabel("10-donor small-region IoU")
+        ax1.set_ylabel("9-donor small-region IoU")
         ax1.set_title("Readout decoupling: F1 vs. IoU", fontsize=6.5, pad=5)
         ax1.grid(True, linestyle="-", alpha=0.8)
         ax1.set_axisbelow(True)

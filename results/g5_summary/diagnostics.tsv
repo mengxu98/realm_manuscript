@@ -1,0 +1,9 @@
+archive	field	records	zero	one
+solver_trace	rollback	650	650	0
+solver_trace	edge_accepted	650	0	650
+solver_trace	cg_converged	650	0	650
+solver_trace	components_ok	650	0	650
+part2b_sensitivity_13cfg	mono	1365	0	1365
+part2b_sensitivity_13cfg	cg_ok	1365	0	1365
+part2b_sensitivity_13cfg	comp_ok	1365	0	1365
+part2b_traj_30round	mono	840	0	840

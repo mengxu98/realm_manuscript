@@ -13,21 +13,17 @@ import pandas as pd
 from scipy import sparse
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO_ROOT / "code" / "benchmarks"))
 for p in (REPO_ROOT / "code" / "methods", REPO_ROOT / "code" / "functions"):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
 from sklearn.utils.extmath import randomized_svd
-from eval.clustering_heads import cluster_embedding
+from check_environment import feature_mask
+from g5_protocol import fuzzy_graph, named_head
 from eval.metrics import compute_classification_metrics
 from eval.stavag_verification import evaluate_stavag_heldout_boundaries
 import realm as realm_pkg
-from realm._core import (
-    _load_realm_cpp_lib,
-    _prepare_unit_matrix_f32,
-    _ptr_f32,
-    _ptr_i64,
-)
 from sparse_graph import build_symmetric_knn_affinity
 
 
@@ -96,7 +92,7 @@ def _worker_scale(n_spots: int, n_genes: int) -> Dict[str, object]:
 
 def _worker_cohort(name: str, h5_path: str, is_spatial: bool) -> Dict[str, object]:
     adata = ad.read_h5ad(h5_path)
-    hv = np.asarray(adata.var["highly_variable"].values, dtype=bool)
+    hv = feature_mask(adata)
     X_sub = adata.X[:, hv]
     X = (
         X_sub.toarray().astype(np.float32)
@@ -127,8 +123,8 @@ def _worker_wholeslide(
     tag: str, h5_path: str, variant: str, seed: int
 ) -> List[Dict[str, object]]:
     adata = ad.read_h5ad(h5_path)
-    hv = np.asarray(adata.var["highly_variable"].values, dtype=bool)
-    st_mask = np.asarray(adata.var["stavag_heldout"].values, dtype=bool)
+    hv = feature_mask(adata)
+    st_mask = feature_mask(adata, "stavag_heldout")
     X_sub = adata.X[:, hv]
     X = (
         X_sub.toarray().astype(np.float32)
@@ -161,9 +157,17 @@ def _worker_wholeslide(
     Z = res["Z"]
     ref_adj = build_symmetric_knn_affinity(coords, k=6)
     rows: List[Dict[str, object]] = []
-    for hmode in ("leiden_exact_k", "kmeans_oracle_k", "gmm_oracle_k"):
+    graph_start = time.perf_counter()
+    graph = fuzzy_graph(Z, seed=seed)
+    graph_s = time.perf_counter() - graph_start
+    for hmode in (
+        "leiden_estimated_k",
+        "leiden_exact_k",
+        "kmeans_oracle_k",
+        "gmm_oracle_k",
+    ):
         tc0 = time.perf_counter()
-        yp, hmeta = cluster_embedding(Z, mode=hmode, n_clusters=n_true, seed=seed)
+        yp, hmeta = named_head(Z, graph, hmode, n_true, seed)
         csec = float(time.perf_counter() - tc0)
         cm = compute_classification_metrics(y_true, yp, thin_fraction_threshold=0.12)
         sm = evaluate_stavag_heldout_boundaries(X_st, yp, ref_adj)
@@ -185,14 +189,15 @@ def _worker_wholeslide(
                 "stavag_boundary_contrast": float(sm["stavag_boundary_contrast"]),
                 "stavag_adj_r2": float(sm["stavag_adj_r2"]),
                 "embed_wall_s": float(res["wall_seconds"]),
+                "graph_wall_s": graph_s if "leiden" in hmode else 0.0,
                 "cluster_wall_s": csec,
                 "embed_peak_rss_mb": embed_rss_mb,
                 "total_cg_iters": int(res["total_cg_iters"]),
                 "max_cg_rel_res": float(res["max_cg_rel_residual"]),
                 "energy_monotone": bool(res["energy_monotone"]),
                 "cg_converged": bool(res["cg_converged"]),
-                "edge_accept_rate": float(res["edge_accept_rate"]),
-                "global_rejects": int(res["global_rejects"]),
+                "edge_accept_rate": res.get("edge_accept_rate"),
+                "global_rejects": res.get("global_rejects"),
             }
         )
     return rows
@@ -200,7 +205,7 @@ def _worker_wholeslide(
 
 def _worker_threads(name: str, h5_path: str, n_jobs: int) -> Dict[str, object]:
     adata = ad.read_h5ad(h5_path)
-    hv = np.asarray(adata.var["highly_variable"].values, dtype=bool)
+    hv = feature_mask(adata)
     X_sub = adata.X[:, hv]
     X = (
         X_sub.toarray().astype(np.float32)
@@ -225,59 +230,57 @@ def _worker_threads(name: str, h5_path: str, n_jobs: int) -> Dict[str, object]:
     }
 
 
-def _worker_ann_recall(
+def _worker_graph_coverage(
     name: str, h5_path: str, k_eff: int = 15, n_sample: int = 2000
 ) -> Dict[str, object]:
     adata = ad.read_h5ad(h5_path)
-    hv = np.asarray(adata.var["highly_variable"].values, dtype=bool)
+    hv = feature_mask(adata)
     X_sub = adata.X[:, hv]
-    X = (
-        X_sub.toarray().astype(np.float32)
-        if sparse.issparse(X_sub)
-        else np.asarray(X_sub, dtype=np.float32)
-    )
+    n, g = X_sub.shape
+    if n <= k_eff or not g:
+        raise ValueError("Insufficient observations or features for graph coverage")
+    if sparse.issparse(X_sub):
+        if n * g * 4 > 256 * 1024**2:
+            raise ValueError("Selected PCA input exceeds the 256 MiB dense budget")
+        X = X_sub.astype(np.float32, copy=False).toarray(order="C")
+    else:
+        X = np.array(X_sub, dtype=np.float32, order="C", copy=True)
     del adata, X_sub
-    lib = _load_realm_cpp_lib()
-    lib.realm_set_num_threads(8)
-    X_unit, _ = _prepare_unit_matrix_f32(X, lib=lib, copy_x=False)
-    n, g = X_unit.shape
+    X -= X.mean(axis=0, dtype=np.float64).astype(np.float32)
+    scale = np.sqrt(np.einsum("ij,ij->", X, X, dtype=np.float64) / n) + 1e-12
+    X *= np.float32(1.0 / scale)
     d_pca = min(30, n - 1, g)
-    u0, s0, _ = randomized_svd(X_unit, n_components=d_pca, n_iter=4, random_state=11)
-    Z_pca = np.ascontiguousarray((u0 * s0[None, :]).astype(np.float32))
-    out_idx = np.empty((n, k_eff), dtype=np.int64)
-    out_dist = np.empty((n, k_eff), dtype=np.float32)
+    u0, s0, _ = randomized_svd(X, n_components=d_pca, n_iter=4, random_state=11)
+    del X
+    Z_pca = np.ascontiguousarray(u0 * s0[None, :], dtype=np.float64)
     t0 = time.perf_counter()
-    lib.realm_nndescent_knn(
-        n,
-        d_pca,
-        _ptr_f32(Z_pca),
-        int(k_eff),
-        8,
-        11,
-        _ptr_i64(out_idx),
-        _ptr_f32(out_dist),
-    )
-    ann_s = float(time.perf_counter() - t0)
+    graph = realm_pkg.build_local_affinity_graph(Z_pca, k=k_eff, seed=11, cores=8)
+    graph_s = time.perf_counter() - t0
     rng = np.random.default_rng(11)
     q_ids = rng.choice(n, size=min(n_sample, n), replace=False)
     norms2 = np.einsum("ij,ij->i", Z_pca, Z_pca)
     hits = 0
-    for q0 in range(0, len(q_ids), 256):
-        qb = q_ids[q0 : q0 + 256]
-        d2 = norms2[qb, None] + norms2[None, :] - 2.0 * (Z_pca[qb] @ Z_pca.T)
+    block = max(1, min(256, (64 * 1024**2) // (8 * n)))
+    for q0 in range(0, len(q_ids), block):
+        qb = q_ids[q0 : q0 + block]
+        d2 = Z_pca[qb] @ Z_pca.T
+        d2 *= -2.0
+        d2 += norms2[qb, None]
+        d2 += norms2[None, :]
         for row_i, gi in enumerate(qb):
             d2[row_i, gi] = np.inf
             ex = np.argpartition(d2[row_i], k_eff)[:k_eff]
-            hits += len(set(ex.tolist()).intersection(out_idx[gi].tolist()))
-    recall = float(hits / (len(q_ids) * k_eff))
+            neighbors = graph.indices[graph.indptr[gi] : graph.indptr[gi + 1]]
+            hits += len(set(ex).intersection(neighbors))
+    coverage = float(hits / (len(q_ids) * k_eff))
     return {
         "cohort": name,
         "n_obs": int(n),
         "d_pca": int(d_pca),
         "k_eff": int(k_eff),
         "n_queries": int(len(q_ids)),
-        "ann_wall_s": ann_s,
-        "recall_at_k": recall,
+        "graph_wall_s": graph_s,
+        "coverage_at_k": coverage,
     }
 
 
@@ -309,7 +312,7 @@ def main() -> None:
             "cohort",
             "wholeslide",
             "threads",
-            "ann_recall",
+            "graph_coverage",
         ],
         default="orchestrate",
     )
@@ -354,9 +357,9 @@ def main() -> None:
             flush=True,
         )
         return
-    if args.mode == "ann_recall":
+    if args.mode == "graph_coverage":
         print(
-            "JSON_OUT:" + json.dumps(_worker_ann_recall(args.name, args.h5_path)),
+            "JSON_OUT:" + json.dumps(_worker_graph_coverage(args.name, args.h5_path)),
             flush=True,
         )
         return
@@ -497,7 +500,7 @@ def main() -> None:
         )
     pd.DataFrame(th_rows).to_csv(out_dir / "thread_scaling.tsv", sep="\t", index=False)
 
-    ann_rows = []
+    coverage_rows = []
     for tag, fname in (
         ("Xenium_Rep1_WS", "xenium_rep1_ws.h5ad"),
         ("Xenium_Rep2_WS", "xenium_rep2_ws.h5ad"),
@@ -505,19 +508,19 @@ def main() -> None:
         rec = _run_isolated(
             [
                 "--mode",
-                "ann_recall",
+                "graph_coverage",
                 "--name",
                 tag,
                 "--h5-path",
                 str(proc / "tier3_ext_xenium_breast" / fname),
             ]
         )
-        ann_rows.append(rec)
+        coverage_rows.append(rec)
         print(
-            f"ANN_RECALL {tag} n={rec['n_obs']} recall@15={rec['recall_at_k']:.4f} ann_s={rec['ann_wall_s']:.2f}s",
+            f"GRAPH_COVERAGE {tag} n={rec['n_obs']} coverage@15={rec['coverage_at_k']:.4f} graph_s={rec['graph_wall_s']:.2f}s",
             flush=True,
         )
-    pd.DataFrame(ann_rows).to_csv(out_dir / "ann_recall.tsv", sep="\t", index=False)
+    pd.DataFrame(coverage_rows).to_csv(out_dir / "graph_coverage.tsv", sep="\t", index=False)
     print("ALL_ISOLATED_PROFILING_DONE", flush=True)
 
 

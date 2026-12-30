@@ -6,27 +6,30 @@ from pathlib import Path
 import time
 import warnings
 import anndata as ad
-import igraph as ig
-import leidenalg
 import numpy as np
 import pandas as pd
 from scipy import sparse
 from scipy.optimize import linear_sum_assignment
-from sklearn.cluster import AgglomerativeClustering, KMeans
 from sklearn.decomposition import PCA
 from sklearn.metrics import (
     adjusted_rand_score,
     normalized_mutual_info_score,
-    silhouette_score,
 )
-from sklearn.mixture import GaussianMixture
-from sklearn.neighbors import NearestNeighbors
-from umap.umap_ import fuzzy_simplicial_set
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from check_environment import feature_mask
+from g5_protocol import (
+    build_graphs_from_embedding,
+    leiden_auto_unified,
+    leiden_exact_unified,
+    oracle_labels,
+)
+
 
 warnings.filterwarnings("ignore")
 
 SEEDS = (11, 19, 29, 41, 53)
-AUTO_GRID = (0.2, 0.4, 0.6, 0.8, 1.0, 1.2)
 EXPECTED_ROWS_PER_SLICE = len(SEEDS) * (6 * 2 + 2)
 
 
@@ -126,7 +129,7 @@ def get_all_26_slices(data_root: Path):
 
 
 def _extract_hvg_dense(adata_in: ad.AnnData) -> np.ndarray:
-    hv = np.asarray(adata_in.var["highly_variable"].values, dtype=bool)
+    hv = feature_mask(adata_in)
     X_sub = adata_in.X[:, hv]
     if sparse.issparse(X_sub):
         return X_sub.toarray().astype(np.float32)
@@ -162,7 +165,7 @@ def _run_stagate(adata_in: ad.AnnData, seed: int, device):
 
     torch.cuda.empty_cache()
     t0 = time.perf_counter()
-    hv = np.asarray(adata_in.var["highly_variable"].values, dtype=bool)
+    hv = feature_mask(adata_in)
     ad_work = adata_in[:, hv].copy()
     if sparse.issparse(ad_work.X):
         ad_work.X = ad_work.X.astype(np.float32)
@@ -206,196 +209,6 @@ def _run_sedr(adata_in: ad.AnnData, seed: int, device):
     Z, _, _, _ = sedr_net.process()
     torch.cuda.synchronize(device)
     return np.asarray(Z, dtype=np.float64), float(time.perf_counter() - t0)
-
-
-def csr_to_igraph(A):
-    u = sparse.triu(A, k=1).tocoo()
-    g = ig.Graph(
-        n=A.shape[0], edges=list(zip(u.row.tolist(), u.col.tolist())), directed=False
-    )
-    g.es["weight"] = u.data.astype(float).tolist()
-    return g
-
-
-def build_graphs_from_embedding(Z, seed=11, k=15):
-    Z = np.asarray(Z, dtype=np.float64)
-    n = Z.shape[0]
-    k_eff = min(int(k), max(2, n - 1))
-    nn = NearestNeighbors(n_neighbors=k_eff + 1, metric="euclidean").fit(Z)
-    dists, indices = nn.kneighbors(Z)
-    d_nbr = dists[:, 1:]
-    idx_nbr = indices[:, 1:]
-
-    rows = np.repeat(np.arange(n, dtype=np.int64), k_eff)
-    cols = idx_nbr.reshape(-1).astype(np.int64)
-    d_flat = d_nbr.reshape(-1)
-    valid = rows != cols
-    r_v, c_v, d_v = rows[valid], cols[valid], d_flat[valid]
-
-    sigma_glob = float(np.median(d_nbr)) + 1e-12
-    w_glob = np.exp(-((d_v / sigma_glob) ** 2))
-
-    pos = d_nbr[d_nbr > 0]
-    g_med = max(float(np.median(pos)) if len(pos) > 0 else 1.0, 1e-8)
-    k_loc = max(0, min(k_eff - 1, k_eff // 2))
-    sigma_i = np.where(d_nbr[:, k_loc] > 1e-8, d_nbr[:, k_loc], g_med)
-    denom = np.maximum(sigma_i[r_v] * sigma_i[c_v], 1e-16)
-    w_loc = np.maximum(np.exp(-((d_v * d_v) / denom)), 1e-8)
-
-    def _avg_union(weights):
-        ew = {}
-        for i, j, w in zip(r_v.tolist(), c_v.tolist(), weights.tolist()):
-            key = (i, j) if i < j else (j, i)
-            if key in ew:
-                ew[key] = 0.5 * (ew[key] + w)
-            else:
-                ew[key] = w
-        edges = list(ew.keys())
-        g = ig.Graph(n=n, edges=edges, directed=False)
-        g.es["weight"] = [ew[e] for e in edges]
-        return g
-
-    def _rownorm_sym(weights):
-        A = sparse.csr_matrix((weights, (r_v, c_v)), shape=(n, n))
-        A = (0.5 * (A + A.T)).tocsr()
-        A.eliminate_zeros()
-        rs = np.asarray(A.sum(axis=1)).ravel()
-        inv = np.divide(1.0, rs, out=np.zeros_like(rs), where=rs > 1e-12)
-        A = (sparse.diags(inv) @ A).tocsr()
-        A = (0.5 * (A + A.T)).tocsr()
-        A.data = np.maximum(A.data, 1e-8)
-        return csr_to_igraph(A)
-
-    g1 = _avg_union(w_glob)
-    g2 = _avg_union(w_loc)
-    g3 = _rownorm_sym(np.maximum(w_glob, 1e-8))
-    g4 = _rownorm_sym(w_loc)
-
-    fset, _, _ = fuzzy_simplicial_set(
-        Z,
-        n_neighbors=k_eff,
-        random_state=np.random.RandomState(int(seed)),
-        metric="euclidean",
-        knn_indices=indices,
-        knn_dists=dists,
-    )
-    fset = (0.5 * (fset + fset.T)).tocsr()
-    fset.eliminate_zeros()
-    g5 = csr_to_igraph(fset)
-
-    g6 = _avg_union(np.ones_like(w_glob))
-
-    return {
-        "G1_global_avg": g1,
-        "G2_locbw_avg": g2,
-        "G3_global_rownorm": g3,
-        "G4_locbw_rownorm": g4,
-        "G5_umap_fuzzy": g5,
-        "G6_unweighted": g6,
-    }
-
-
-def leiden_auto_unified(g, Z_ref, seed):
-    Z_arr = np.asarray(Z_ref, dtype=np.float64)
-    n = Z_arr.shape[0]
-    sub = (
-        np.random.default_rng(int(seed)).choice(n, 2000, replace=False)
-        if n > 2000
-        else np.arange(n)
-    )
-    best_labels = np.zeros(n, dtype=np.int64)
-    best_score = -2.0
-    best_res = float(AUTO_GRID[0])
-    for res in AUTO_GRID:
-        part = leidenalg.find_partition(
-            g,
-            leidenalg.RBConfigurationVertexPartition,
-            weights="weight",
-            resolution_parameter=float(res),
-            seed=int(seed),
-        )
-        cand = np.asarray(part.membership, dtype=np.int64)
-        n_u = len(np.unique(cand[sub]))
-        score = (
-            float(silhouette_score(Z_arr[sub], cand[sub], metric="cosine"))
-            if (1 < n_u < len(sub))
-            else -1.5
-        )
-        if score > best_score:
-            best_score = score
-            best_labels = cand
-            best_res = float(res)
-    return best_labels, best_res, best_score
-
-
-def leiden_exact_unified(g, Z_ref, k_target, seed):
-    Z_arr = np.asarray(Z_ref, dtype=np.float64)
-    n = Z_arr.shape[0]
-    target_k = min(int(k_target), n)
-    lo_log, hi_log = -5.0, 1.0
-    best_labels = np.zeros(n, dtype=np.int64)
-    best_res = 0.5
-    best_diff = 10**9
-    for _ in range(24):
-        mid_log = 0.5 * (lo_log + hi_log)
-        mid = float(10.0**mid_log)
-        part = leidenalg.find_partition(
-            g,
-            leidenalg.RBConfigurationVertexPartition,
-            weights="weight",
-            resolution_parameter=mid,
-            seed=int(seed),
-        )
-        cand = np.asarray(part.membership, dtype=np.int64)
-        k_found = int(len(np.unique(cand)))
-        diff = abs(k_found - target_k)
-        if diff < best_diff or (
-            diff == best_diff
-            and k_found >= target_k
-            and int(len(np.unique(best_labels))) < target_k
-        ):
-            best_diff = diff
-            best_labels = cand
-            best_res = mid
-        if k_found == target_k:
-            break
-        if k_found < target_k:
-            lo_log = mid_log
-        else:
-            hi_log = mid_log
-    raw_k = int(len(np.unique(best_labels)))
-    post_action = "none"
-    uniq = np.unique(best_labels)
-    if len(uniq) > target_k:
-        post_action = "ward_centroid_merge"
-        centroids = np.vstack([np.mean(Z_arr[best_labels == u], axis=0) for u in uniq])
-        agg = AgglomerativeClustering(n_clusters=target_k, linkage="ward").fit_predict(
-            centroids
-        )
-        remap = {int(u): int(agg[i]) for i, u in enumerate(uniq)}
-        best_labels = np.array([remap[int(v)] for v in best_labels], dtype=np.int64)
-    elif len(uniq) < target_k:
-        post_action = "kmeans_split"
-        cur = best_labels.copy()
-        while len(np.unique(cur)) < target_k:
-            vals, cnts = np.unique(cur, return_counts=True)
-            largest = vals[int(np.argmax(cnts))]
-            idx = np.where(cur == largest)[0]
-            if len(idx) < 2:
-                break
-            sub = KMeans(n_clusters=2, n_init=10, random_state=int(seed)).fit_predict(
-                Z_arr[idx]
-            )
-            if np.all(sub == sub[0]):
-                half = len(idx) // 2
-                if half < 1:
-                    break
-                cur[idx[half:]] = int(np.max(cur)) + 1
-            else:
-                cur[idx[sub == 1]] = int(np.max(cur)) + 1
-        best_labels = cur
-    _, inv = np.unique(best_labels, return_inverse=True)
-    return inv.astype(np.int64), post_action, best_res, raw_k
 
 
 def score_partition(y, pred):
@@ -462,14 +275,8 @@ def _eval_one_seed(sample, cohort, donor, seed, method, Z, y, k_target, embed_s)
                 **me,
             )
         )
-    gmm_p = GaussianMixture(
-        n_components=k_target,
-        covariance_type="diag",
-        n_init=5,
-        reg_covar=1e-5,
-        random_state=int(seed),
-    ).fit_predict(Z)
-    km_p = KMeans(n_clusters=k_target, n_init=15, random_state=int(seed)).fit_predict(Z)
+    gmm_p = oracle_labels(Z, k_target, seed, "gmm_oracle_k")
+    km_p = oracle_labels(Z, k_target, seed, "kmeans_oracle_k")
     for hname, pred in (("gmm_oracle_k", gmm_p), ("kmeans_oracle_k", km_p)):
         mh = score_partition(y, pred)
         rows.append(
@@ -529,7 +336,7 @@ def main():
         )
     )
     out_dir.mkdir(parents=True, exist_ok=True)
-    part_dir = out_dir / f"parts_{args.method}"
+    part_dir = out_dir / f"parts_g5_strict_{args.method}"
     part_dir.mkdir(exist_ok=True)
 
     runners = {"STAGATE": _run_stagate, "GraphST": _run_graphst, "SEDR": _run_sedr}

@@ -14,16 +14,9 @@ Image.MAX_IMAGE_PIXELS = None
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "code" / "functions"))
 
+from partitions import PartitionMaps, MOUSE, STAR
 from thisplot import PdfPanel, assemble_pdf_figure, measure_aspect
 from style import BLUE_MAIN, INK, TEAL, save_panel, setup_arial
-
-
-def _palette_52() -> List[tuple]:
-    cols = []
-    for cmap in (plt.cm.tab20, plt.cm.tab20b, plt.cm.tab20c):
-        for i in range(20):
-            cols.append(cmap(i / 19.0))
-    return cols[:52]
 
 
 def _load_visium_crop(
@@ -55,46 +48,11 @@ def _load_visium_crop(
 
 
 def build_fig_s5(res_root: Path, out_dir: Path) -> None:
-    benchmark_dir = res_root / "benchmark_runs"
     hist_dir = res_root / "mechanism_biology" / "histology"
-    gal_npz = np.load(benchmark_dir / "gallery_spatial.npz")
-    s5_fix = np.load(res_root / "unified_g5" / "viz_s3_s5_fix.npz")
-    gal_meta = json.loads((benchmark_dir / "gallery_spatial_meta.json").read_text())
-    import pandas as pd
-
-    all_g5 = pd.read_table(
-        res_root / "unified_g5" / "unified_26sections_all_methods_g5.tsv"
-    )
-    p1_g5 = pd.read_table(res_root / "unified_g5" / "part1_core_g5_scores.tsv")
-
-    def _s5_m(sample: str, mkey: str) -> Tuple[float, float]:
-        if mkey == "wo_mb":
-            sub = p1_g5[
-                (p1_g5["sample"] == sample)
-                & (p1_g5["method"] == "Edge_basis")
-                & (p1_g5["protocol"] == "exact_leiden")
-            ]
-            return float(sub["macro"].mean()), float(sub["ari"].mean())
-        lut = {"static": "Initial", "BANKSY": "BANKSY_0.2"}
-        m = lut.get(mkey, mkey)
-        sub = all_g5[
-            (all_g5["sample"] == sample)
-            & (all_g5["method"] == m)
-            & (all_g5["protocol"] == "exact_leiden")
-        ]
-        return float(sub["macro"].mean()), float(sub["ari"].mean())
-
-    mba_pal = _palette_52()
-    mel_pal = ["#2177B8", "#D95F02", "#1B9E77", "#B2BEC3"]
-    st_pal = [
-        "#1B9E77",
-        "#D95F02",
-        "#7570B3",
-        "#E7298A",
-        "#66A61E",
-        "#E6AB02",
-        "#2177B8",
-    ]
+    maps = PartitionMaps(res_root)
+    mel = "melanoma_thrane"
+    mel_pal = maps.colors(mel)
+    st_pal = maps.colors(STAR)
 
     with tempfile.TemporaryDirectory(prefix="realm_figs7_") as td:
         tmp = Path(td)
@@ -104,18 +62,16 @@ def build_fig_s5(res_root: Path, out_dir: Path) -> None:
             hist_dir,
             "mouse_brain_hires.png",
             "mouse_brain_scalefactors.json",
-            gal_npz["mouse_brain_ant1__coords"],
+            maps.coords(MOUSE),
         )
         mx0, mx1, my1, my0 = mba_ext
-        mba_gt = gal_npz["mouse_brain_ant1__y_true"]
-        mba_m = gal_meta["mouse_brain_ant1__metrics"]
         mba_cols = [
             ("HE", "H&E"),
             ("GT", "Ground Truth"),
             ("GraphPCA", "GraphPCA"),
-            ("BANKSY", "BANKSY (0.2)"),
+            ("BANKSY_0.2", "BANKSY (0.2)"),
             ("CellCharter", "CellCharter"),
-            ("static", "Initial ($t$ = 0)"),
+            ("Initial", "Initial ($t$ = 0)"),
             ("REALM", "REALM"),
         ]
         fig, axes = plt.subplots(
@@ -133,24 +89,11 @@ def build_fig_s5(res_root: Path, out_dir: Path) -> None:
                     sp.set_edgecolor("#CBD5E1")
                     sp.set_linewidth(0.45)
             else:
-                k_mba = f"mouse_brain_ant1__{m_key}__pred"
-                lbls = (
-                    mba_gt
-                    if m_key == "GT"
-                    else (s5_fix[k_mba] if k_mba in s5_fix else gal_npz[k_mba])
-                )
-                if m_key == "GT":
-                    sub_t = m_title
-                else:
-                    f1_v, ari_v = _s5_m("mouse_brain_ant1", m_key)
-                    sub_t = f"{m_title}\nF1={f1_v:.2f}, ARI={ari_v:.2f}"
-                ax.scatter(
-                    mba_c[:, 0],
-                    mba_c[:, 1],
-                    c=[mba_pal[int(v) % len(mba_pal)] for v in lbls],
-                    s=0.95,
-                    linewidths=0,
-                    rasterized=True,
+                result = maps.draw(ax, MOUSE, "exact_leiden", m_key, 0.95, mba_c)
+                sub_t = (
+                    m_title
+                    if result is None
+                    else f"{m_title}\nF1={result.macro:.3f}, ARI={result.ari:.3f}"
                 )
                 for sp in ax.spines.values():
                     sp.set_visible(False)
@@ -168,23 +111,20 @@ def build_fig_s5(res_root: Path, out_dir: Path) -> None:
             )
             if idx == 0:
                 ax.set_ylabel(
-                    "Mouse brain ant.\n(2,695, $K$=52)",
+                    "Mouse brain ant.\n(2,695, $K$=52)\nTarget-K Leiden",
                     fontsize=5.6,
                     fontweight="bold",
                     labelpad=2.8,
                 )
         row_paths.append(save_panel(fig, tmp / "fs2a.pdf"))
 
-        mel_c = gal_npz["melanoma_thrane__coords"]
-        mel_gt = gal_npz["melanoma_thrane__y_true"]
-        mel_doms = gal_meta["melanoma_thrane__domains"]
-        mel_m = gal_meta["melanoma_thrane__metrics"]
+        mel_doms = maps.domains(mel)
         mel_cols = [
             ("GT", "Ground Truth"),
-            ("BANKSY", "BANKSY (0.2)"),
+            ("BANKSY_0.2", "BANKSY (0.2)"),
             ("CellCharter", "CellCharter"),
             ("GraphPCA", "GraphPCA"),
-            ("wo_mb", "Edge + basis"),
+            ("Edge_basis", "Edge + basis"),
             ("REALM", "REALM"),
         ]
         fig, axes = plt.subplots(
@@ -192,27 +132,11 @@ def build_fig_s5(res_root: Path, out_dir: Path) -> None:
         )
         for idx, (m_key, m_title) in enumerate(mel_cols):
             ax = axes[idx]
-            lbls = (
-                mel_gt
-                if m_key == "GT"
-                else (
-                    s5_fix[f"melanoma_thrane__{m_key}__pred"]
-                    if f"melanoma_thrane__{m_key}__pred" in s5_fix
-                    else gal_npz[f"melanoma_thrane__{m_key}__pred"]
-                )
-            )
-            if m_key == "GT":
-                sub_t = m_title
-            else:
-                f1_v, ari_v = _s5_m("melanoma_thrane", m_key)
-                sub_t = f"{m_title}\nF1={f1_v:.2f}, ARI={ari_v:.2f}"
-            ax.scatter(
-                mel_c[:, 0],
-                mel_c[:, 1],
-                c=[mel_pal[int(v) % len(mel_pal)] for v in lbls],
-                s=8.8,
-                linewidths=0,
-                rasterized=True,
+            result = maps.draw(ax, mel, "exact_leiden", m_key, 8.8)
+            sub_t = (
+                m_title
+                if result is None
+                else f"{m_title}\nF1={result.macro:.3f}, ARI={result.ari:.3f}"
             )
             ax.invert_yaxis()
             ax.set_aspect("equal", adjustable="box")
@@ -221,18 +145,20 @@ def build_fig_s5(res_root: Path, out_dir: Path) -> None:
             for sp in ax.spines.values():
                 sp.set_visible(False)
             tcol = (
-                BLUE_MAIN if m_key == "REALM" else (TEAL if m_key == "wo_mb" else INK)
+                BLUE_MAIN
+                if m_key == "REALM"
+                else (TEAL if m_key == "Edge_basis" else INK)
             )
             ax.set_title(
                 sub_t,
                 fontsize=5.6,
                 color=tcol,
-                fontweight="bold" if m_key in ("REALM", "wo_mb") else "normal",
+                fontweight="bold" if m_key in ("REALM", "Edge_basis") else "normal",
                 pad=2.2,
             )
             if idx == 0:
                 ax.set_ylabel(
-                    "Melanoma\n(280, $K$=4)",
+                    "Melanoma\n(280, $K$=4)\nTarget-K Leiden",
                     fontsize=5.8,
                     fontweight="bold",
                     labelpad=3,
@@ -262,16 +188,13 @@ def build_fig_s5(res_root: Path, out_dir: Path) -> None:
         )
         row_paths.append(save_panel(fig, tmp / "fs2b.pdf"))
 
-        st_c = gal_npz["starmap_by3__coords"]
-        st_gt = gal_npz["starmap_by3__y_true"]
-        st_doms = gal_meta["starmap_by3__domains"]
-        st_m = gal_meta["starmap_by3__metrics"]
+        st_doms = maps.domains(STAR)
         st_cols = [
             ("GT", "Ground Truth"),
-            ("BANKSY", "BANKSY (0.2)"),
+            ("BANKSY_0.2", "BANKSY (0.2)"),
             ("CellCharter", "CellCharter"),
             ("GraphPCA", "GraphPCA"),
-            ("static", "Initial ($t$ = 0)"),
+            ("Initial", "Initial ($t$ = 0)"),
             ("REALM", "REALM"),
         ]
         fig, axes = plt.subplots(
@@ -279,25 +202,17 @@ def build_fig_s5(res_root: Path, out_dir: Path) -> None:
         )
         for idx, (m_key, m_title) in enumerate(st_cols):
             ax = axes[idx // 3, idx % 3]
-            k_st = f"starmap_by3__{m_key}__pred"
-            lbls = (
-                st_gt
-                if m_key == "GT"
-                else (s5_fix[k_st] if k_st in s5_fix else gal_npz[k_st])
-            )
-            if m_key == "GT":
+            result = maps.draw(ax, STAR, "exact_leiden", m_key, 3.4)
+            if result is None:
                 sub_t = f"{m_title} (1,207 cells, $K$=7)"
+                ax.set_ylabel(
+                    "STARmap\nTarget-K Leiden",
+                    fontsize=5.8,
+                    fontweight="bold",
+                    labelpad=3,
+                )
             else:
-                f1_v, ari_v = _s5_m("starmap_visual_cortex", m_key)
-                sub_t = f"{m_title} (F1={f1_v:.2f}, ARI={ari_v:.2f})"
-            ax.scatter(
-                st_c[:, 0],
-                st_c[:, 1],
-                c=[st_pal[int(v) % len(st_pal)] for v in lbls],
-                s=3.4,
-                linewidths=0,
-                rasterized=True,
-            )
+                sub_t = f"{m_title} (F1={result.macro:.3f}, ARI={result.ari:.3f})"
             ax.set_aspect("equal", adjustable="box")
             ax.set_xticks([])
             ax.set_yticks([])

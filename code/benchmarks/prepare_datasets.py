@@ -7,6 +7,7 @@ from typing import Dict, List, Optional, Tuple
 import anndata as ad
 import h5py
 import numpy as np
+from check_environment import feature_mask
 import pandas as pd
 import scanpy as sc
 from scipy import sparse
@@ -96,7 +97,7 @@ def standardize_and_split_genes(
         hv[top_idx] = True
         adata.var["highly_variable"] = hv
 
-    hv_mask = np.asarray(adata.var["highly_variable"].values, dtype=bool)
+    hv_mask = feature_mask(adata)
     non_hv_idx = np.where(~hv_mask)[0]
     max_stavag = int(prep["stavag_heldout_genes"]["max_genes"])
     stavag_mask = np.zeros(adata.n_vars, dtype=bool)

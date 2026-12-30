@@ -19,7 +19,7 @@ from style import GRID, INK, METHOD_COLORS, MUTED, save_panel, setup_arial
 
 def build_fig_s6(res_root: Path, out_dir: Path) -> None:
     setup_arial()
-    data = pd.read_table(res_root / "unified_g5" / "summary_tableS7_structure_g5.tsv")
+    data = pd.read_table(res_root / "g5_summary/structure_tests.tsv")
     names = {
         "Initial": "Initial ($t$ = 0)",
         "PCA": "PCA",

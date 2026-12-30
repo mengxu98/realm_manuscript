@@ -2,60 +2,27 @@ library(realm)
 args <- commandArgs(trailingOnly = TRUE)
 td <- args[1]
 
-Ae_t <- as.matrix(read.table(file.path(td, "Ae_coo.tsv")))
-As_t <- as.matrix(read.table(file.path(td, "As_coo.tsv")))
-B <- as.matrix(read.table(file.path(td, "B_rhs.tsv")))
-n_l1 <- nrow(B)
-Ae <- Matrix::sparseMatrix(
-  i = Ae_t[, 1] + 1L,
-  j = Ae_t[, 2] + 1L,
-  x = Ae_t[, 3],
-  dims = c(n_l1, n_l1),
-  repr = "C"
-)
-As <- Matrix::sparseMatrix(
-  i = As_t[, 1] + 1L,
-  j = As_t[, 2] + 1L,
-  x = As_t[, 3],
-  dims = c(n_l1, n_l1),
-  repr = "C"
-)
-Au <- methods::as(Ae + As, "dgCMatrix")
-cache <- realm:::cpp_create_graph_cache(
-  n_l1,
-  Ae@p,
-  Ae@i,
-  as.numeric(Ae@x),
-  As@p,
-  As@i,
-  as.numeric(As@x),
-  Au@p,
-  Au@i
-)
-wu <- realm:::cpp_fuse_cached(cache, as.numeric(Ae@x), as.numeric(As@x), 0.6)
-s0 <- realm:::cpp_block_pcg_cached(
-  cache,
-  wu,
-  0.0,
-  3.5,
-  t(B),
-  matrix(0.0, nrow = ncol(B), ncol = n_l1),
-  1e-10,
-  500L,
-  FALSE,
-  FALSE
-)
-write.table(
-  t(s0$Z_t),
-  file.path(td, "r_l1_pcg.tsv"),
-  sep = "\t",
-  row.names = FALSE,
-  col.names = FALSE
-)
+read_matrix <- function(name, cols) {
+  values <- readBin(
+    file.path(td, name),
+    "double",
+    n = 300L * cols,
+    endian = "little"
+  )
+  stopifnot(length(values) == 300L * cols)
+  matrix(values, nrow = 300L)
+}
+write_matrix <- function(x, name) {
+  path <- file.path(td, name)
+  stopifnot(!file.exists(path))
+  writeBin(as.double(x), path, endian = "little")
+}
+graph <- build_local_affinity_graph(read_matrix("X_11.bin", 70L), cores = 1L)
+write_matrix(as.matrix(graph), "r_graph.bin")
 
 for (seed in c(11L, 19L, 29L, 41L, 53L)) {
-  X <- as.matrix(read.table(file.path(td, sprintf("X_%d.tsv", seed))))
-  xy <- as.matrix(read.table(file.path(td, sprintf("xy_%d.tsv", seed))))
+  X <- read_matrix(sprintf("X_%d.bin", seed), 70L)
+  xy <- read_matrix(sprintf("xy_%d.bin", seed), 2L)
   for (mode in c("explicit", "auto")) {
     for (sp in c(0L, 1L)) {
       res <- if (mode == "explicit") {
@@ -92,16 +59,10 @@ for (seed in c(11L, 19L, 29L, 41L, 53L)) {
       )
       orth <- max(abs(crossprod(res$gene_basis) - diag(12L)))
       stopifnot(orth < 1e-8)
-      write.table(
-        res$embedding,
-        file.path(td, sprintf("r_%s_%d_%d.tsv", mode, seed, sp)),
-        sep = "\t",
-        row.names = FALSE,
-        col.names = FALSE
-      )
+      write_matrix(res$embedding, sprintf("r_%s_%d_%d.bin", mode, seed, sp))
       writeLines(
         sprintf(
-          "%.10f\t%.10f\t%.10f\t%.10f\t%d",
+          "%.17g\t%.17g\t%.17g\t%.17g\t%d",
           res$omega_eff,
           res$lam_eff,
           res$energy_final,

@@ -94,12 +94,11 @@ def build_fig4(res_root: Path, out_dir: Path) -> None:
     audit_dir = res_root / "audit_verification"
     uni_dir = res_root / "unified_g5"
 
-    purif = read_tsv(mech_dir / "phase5_edge_purif_controlled.tsv")
     f2a_df = pd.read_table(uni_dir / "viz_fig2a_trajectories.tsv")
     hb_ew = np.load(uni_dir / "viz_hbrc1_edge_weights.npz")
-    s5_df = pd.read_table(uni_dir / "summary_tableS5.tsv").set_index("method")
+    s5_df = pd.read_table(res_root / "g5_summary/mechanisms.tsv").set_index("method")
     p1_edges = pd.read_table(uni_dir / "part1_core_edges.tsv")
-    p1_scores = pd.read_table(uni_dir / "part1_core_g5_scores.tsv")
+    p1_scores = pd.read_table(res_root / "g5_frozen/internal_scores.tsv")
     traj30 = pd.read_table(uni_dir / "part2b_traj_30round.tsv")
 
     with tempfile.TemporaryDirectory(prefix="realm_fig4_") as td:
@@ -156,22 +155,6 @@ def build_fig4(res_root: Path, out_dir: Path) -> None:
                 its, means - sds, means + sds, color=col, alpha=0.14, linewidth=0
             )
         t_fin = int(f2a_df["iteration"].max())
-        null95 = float(
-            np.mean(
-                [float(r["expr_null_p95"]) for r in purif if r["dataset"] == "HBRC1"]
-            )
-        )
-        ax.text(
-            0.98,
-            0.03,
-            f"HBRC1 null p95 = {null95:.2f}",
-            transform=ax.transAxes,
-            ha="right",
-            va="bottom",
-            fontsize=5.1,
-            color=MUTED,
-            style="italic",
-        )
         ax.set_ylim(0.542, 0.758)
         ax.set_yticks([0.55, 0.60, 0.65, 0.70, 0.75])
         ax.set_xticks(range(t_fin + 1))
@@ -205,8 +188,9 @@ def build_fig4(res_root: Path, out_dir: Path) -> None:
         h1_s_sub = f2a_df[
             (f2a_df["sample"] == "her2st_H1") & (f2a_df["method"] == "full_adaptive")
         ]
+        h1_s_sub = h1_s_sub[h1_s_sub["seed"] == 11]
         s0_auc = float(h1_s_sub[h1_s_sub["iteration"] == 0]["auroc_s"].mean())
-        s7_auc = float(h1_s_sub[h1_s_sub["iteration"] == t_fin]["auroc_s"].mean())
+        s5_auc = float(h1_s_sub[h1_s_sub["iteration"] == t_fin]["auroc_s"].mean())
         fig, ax = plt.subplots(figsize=(2.75, 1.54))
         ax.imshow(faded, extent=(x0, x1, y1, y0), interpolation="bilinear", zorder=0)
         norm = TwoSlopeNorm(vmin=-0.9, vcenter=0.0, vmax=0.45)
@@ -238,7 +222,7 @@ def build_fig4(res_root: Path, out_dir: Path) -> None:
         ax.text(
             0.50,
             -0.045,
-            f"Within med {w_med:+.2f}, cross {c_med:+.2f} (AUROC {s0_auc:.3f}\u2192{s7_auc:.3f})",
+            f"Within med {w_med:+.2f}, cross {c_med:+.2f} (AUROC {s0_auc:.3f}\u2192{s5_auc:.3f})",
             transform=ax.transAxes,
             ha="center",
             va="top",
@@ -269,6 +253,7 @@ def build_fig4(res_root: Path, out_dir: Path) -> None:
             (f2a_df["sample"] == "hbrc1_visium_blockA_sec1")
             & (f2a_df["method"] == "full_adaptive")
         ]
+        hb_tr = hb_tr[hb_tr["seed"] == 11]
         pairs = [
             (
                 "ae0",
@@ -276,7 +261,7 @@ def build_fig4(res_root: Path, out_dir: Path) -> None:
                 float(hb_tr[hb_tr["iteration"] == 0]["auroc_e"].mean()),
             ),
             (
-                "ae7",
+                "ae5",
                 f"$A_e$\n$t$={t_fin}",
                 float(hb_tr[hb_tr["iteration"] == t_fin]["auroc_e"].mean()),
             ),
@@ -286,7 +271,7 @@ def build_fig4(res_root: Path, out_dir: Path) -> None:
                 float(hb_tr[hb_tr["iteration"] == 0]["auroc_s"].mean()),
             ),
             (
-                "as7",
+                "as5",
                 f"$A_s$\n$t$={t_fin}",
                 float(hb_tr[hb_tr["iteration"] == t_fin]["auroc_s"].mean()),
             ),
@@ -656,15 +641,15 @@ def build_fig4(res_root: Path, out_dir: Path) -> None:
             ("STARmap", "STARmap", COHORT_COLORS["STARmap"], (8, 1), "left"),
             ("HBRC1", "HBRC1", COHORT_COLORS["HBRC1"], (5, 2), "left"),
             ("XeniumROI", "Xenium ROI", COHORT_COLORS["XeniumROI"], (-5, 6), "right"),
-            ("HER2st", "HER2st (8)", COHORT_COLORS["HER2st"], (-5, 8), "right"),
+            ("HER2st", "HER2st (8)", COHORT_COLORS["HER2st"], (-2, 11), "right"),
             (
                 "DLPFC_noncal",
                 "DLPFC (8)",
                 COHORT_COLORS["DLPFC_noncal"],
-                (5, -11),
+                (10, -12),
                 "left",
             ),
-            ("MouseBrain", "MouseBrain", COHORT_COLORS["MouseBrain"], (5, 0), "left"),
+            ("MouseBrain", "MouseBrain", COHORT_COLORS["MouseBrain"], (8, -2), "left"),
         ]
         for ckey, clbl, col, end_off, ha_mode in cohorts_2f:
             cx = [float(e_coh.loc[(ckey, m)]) for m in chain]
@@ -729,7 +714,7 @@ def build_fig4(res_root: Path, out_dir: Path) -> None:
                 va="center",
             )
         ax.set_xlim(0.455, 0.795)
-        ax.set_ylim(0.180, 0.815)
+        ax.set_ylim(0.12, 0.83)
         ax.set_xticks([0.48, 0.56, 0.64, 0.72])
         ax.set_yticks([0.20, 0.40, 0.60, 0.80])
         ax.tick_params(labelsize=5.4)

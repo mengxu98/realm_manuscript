@@ -3,8 +3,8 @@ against REALM and existing baselines across all 26 spatial sections (7 cohorts)
 and the 2 whole-slide Xenium breast sections (272,513 cells).
 
 Protocol:
-- Exact same HVG log-normalized expression matrix X and 20-D PCA embeddings as
-  run_graphs.py (for PCA and CellCharter).
+- Use the same log-normalized HVG matrix and 20-D PCA embeddings as the
+  original PCA and CellCharter baselines.
 - Official korsunskylab/tessera (GetTiles with package defaults: smooth_emb=c(0,1),
   prune_thresh_quantile=0.99, prune_min_cells=1, projected bilateral gradient
   smoothing, DMT + agglomeration with max_npts=50, min_npts=5, alpha=1).
@@ -13,14 +13,13 @@ Protocol:
 - Downstream clustering follows Tessera's official vignette (vignette_basic.Rmd):
   cluster tile-level mean embeddings (aggs$pcs) using the exact same G5 UMAP
   fuzzy 15-NN Leiden (auto & exact-K), G1 global-bandwidth 15-NN Leiden,
-  diagonal GMM and k-means functions from run_graphs.py, then map tile domain
+  diagonal GMM and k-means functions from g5_protocol.py, then map tile domain
   labels back to constituent cells/spots and score identically via score.metrics.
 """
 
 from concurrent.futures import ProcessPoolExecutor
 from multiprocessing import get_context
 from pathlib import Path
-import csv
 import os
 import subprocess
 import sys
@@ -28,28 +27,30 @@ import time
 import warnings
 
 import anndata as ad
-import igraph as ig
-import leidenalg
 import numpy as np
 import pandas as pd
 from scipy import sparse
 from scipy.optimize import linear_sum_assignment
 from scipy.spatial import cKDTree
 from scipy.special import entr
-from sklearn.cluster import AgglomerativeClustering, KMeans
 from sklearn.decomposition import PCA
 from sklearn.metrics import (
     adjusted_rand_score,
     normalized_mutual_info_score,
-    silhouette_score,
 )
-from sklearn.mixture import GaussianMixture
-from sklearn.neighbors import NearestNeighbors
-from umap.umap_ import fuzzy_simplicial_set
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from check_environment import feature_mask
+from g5_protocol import (
+    build_graphs_from_embedding,
+    leiden_auto_unified,
+    leiden_exact_unified,
+    oracle_labels,
+)
+
 
 warnings.filterwarnings("ignore")
 
-AUTO_GRID = (0.2, 0.4, 0.6, 0.8, 1.0, 1.2)
 SEEDS = (11, 19, 29, 41, 53)
 
 HERE = Path(__file__).resolve().parent
@@ -246,164 +247,9 @@ def metrics(y, p, edges=None, comp=None):
     return res
 
 
-# --- Exact graph readout functions from code/benchmarks/graph_readout/run_graphs.py ---
-
-
-def csr_to_igraph(A):
-    u = sparse.triu(A, k=1).tocoo()
-    g = ig.Graph(
-        n=A.shape[0], edges=list(zip(u.row.tolist(), u.col.tolist())), directed=False
-    )
-    g.es["weight"] = u.data.astype(float).tolist()
-    return g
-
-
 def build_graphs_g1_g5(Z, seed=11, k=15):
-    Z = np.asarray(Z, dtype=np.float64)
-    n = Z.shape[0]
-    if n < 3:
-        g = ig.Graph(n=n, edges=[(0, 1)] if n == 2 else [], directed=False)
-        if n == 2:
-            g.es["weight"] = [1.0]
-        return {"G1_global_avg": g, "G5_umap_fuzzy": g}
-    k_eff = min(int(k), max(2, n - 1))
-    nn = NearestNeighbors(n_neighbors=k_eff + 1, metric="euclidean").fit(Z)
-    dists, indices = nn.kneighbors(Z)
-    d_nbr = dists[:, 1:]
-    idx_nbr = indices[:, 1:]
-
-    rows = np.repeat(np.arange(n, dtype=np.int64), k_eff)
-    cols = idx_nbr.reshape(-1).astype(np.int64)
-    d_flat = d_nbr.reshape(-1)
-    valid = rows != cols
-    r_v, c_v, d_v = rows[valid], cols[valid], d_flat[valid]
-
-    sigma_glob = float(np.median(d_nbr)) + 1e-12
-    w_glob = np.exp(-((d_v / sigma_glob) ** 2))
-
-    ew = {}
-    for i, j, w in zip(r_v.tolist(), c_v.tolist(), w_glob.tolist()):
-        key = (i, j) if i < j else (j, i)
-        ew[key] = 0.5 * (ew[key] + w) if key in ew else w
-    edges_g1 = list(ew.keys())
-    g1 = ig.Graph(n=n, edges=edges_g1, directed=False)
-    g1.es["weight"] = [ew[e] for e in edges_g1]
-
-    fset, _, _ = fuzzy_simplicial_set(
-        Z,
-        n_neighbors=k_eff,
-        random_state=np.random.RandomState(int(seed)),
-        metric="euclidean",
-        knn_indices=indices,
-        knn_dists=dists,
-    )
-    fset = (0.5 * (fset + fset.T)).tocsr()
-    fset.eliminate_zeros()
-    g5 = csr_to_igraph(fset)
-    return {"G1_global_avg": g1, "G5_umap_fuzzy": g5}
-
-
-def leiden_auto_unified(g, Z_ref, seed):
-    Z_arr = np.asarray(Z_ref, dtype=np.float64)
-    n = Z_arr.shape[0]
-    sub = (
-        np.random.default_rng(int(seed)).choice(n, 2000, replace=False)
-        if n > 2000
-        else np.arange(n)
-    )
-    best_labels = np.zeros(n, dtype=np.int64)
-    best_score = -2.0
-    best_res = float(AUTO_GRID[0])
-    for res in AUTO_GRID:
-        part = leidenalg.find_partition(
-            g,
-            leidenalg.RBConfigurationVertexPartition,
-            weights="weight",
-            resolution_parameter=float(res),
-            seed=int(seed),
-        )
-        cand = np.asarray(part.membership, dtype=np.int64)
-        n_u = len(np.unique(cand[sub]))
-        score = (
-            float(silhouette_score(Z_arr[sub], cand[sub], metric="cosine"))
-            if (1 < n_u < len(sub))
-            else -1.5
-        )
-        if score > best_score:
-            best_score = score
-            best_labels = cand
-            best_res = float(res)
-    return best_labels, best_res, best_score
-
-
-def leiden_exact_unified(g, Z_ref, k_target, seed):
-    Z_arr = np.asarray(Z_ref, dtype=np.float64)
-    n = Z_arr.shape[0]
-    target_k = min(int(k_target), n)
-    lo_log, hi_log = -5.0, 1.0
-    best_labels = np.zeros(n, dtype=np.int64)
-    best_res = 0.5
-    best_diff = 10**9
-    for _ in range(24):
-        mid_log = 0.5 * (lo_log + hi_log)
-        mid = float(10.0**mid_log)
-        part = leidenalg.find_partition(
-            g,
-            leidenalg.RBConfigurationVertexPartition,
-            weights="weight",
-            resolution_parameter=mid,
-            seed=int(seed),
-        )
-        cand = np.asarray(part.membership, dtype=np.int64)
-        k_found = int(len(np.unique(cand)))
-        diff = abs(k_found - target_k)
-        if diff < best_diff or (
-            diff == best_diff
-            and k_found >= target_k
-            and int(len(np.unique(best_labels))) < target_k
-        ):
-            best_diff = diff
-            best_labels = cand
-            best_res = mid
-        if k_found == target_k:
-            break
-        if k_found < target_k:
-            lo_log = mid_log
-        else:
-            hi_log = mid_log
-    raw_k = int(len(np.unique(best_labels)))
-    post_action = "none"
-    uniq = np.unique(best_labels)
-    if len(uniq) > target_k:
-        post_action = "ward_centroid_merge"
-        centroids = np.vstack([np.mean(Z_arr[best_labels == u], axis=0) for u in uniq])
-        agg = AgglomerativeClustering(n_clusters=target_k, linkage="ward").fit_predict(
-            centroids
-        )
-        remap = {int(u): int(agg[i]) for i, u in enumerate(uniq)}
-        best_labels = np.array([remap[int(v)] for v in best_labels], dtype=np.int64)
-    elif len(uniq) < target_k:
-        post_action = "kmeans_split"
-        cur = best_labels.copy()
-        while len(np.unique(cur)) < target_k:
-            vals, cnts = np.unique(cur, return_counts=True)
-            largest = vals[int(np.argmax(cnts))]
-            idx = np.where(cur == largest)[0]
-            if len(idx) < 2:
-                break
-            sub = KMeans(n_clusters=2, n_init=10, random_state=int(seed)).fit_predict(
-                Z_arr[idx]
-            )
-            if np.all(sub == sub[0]):
-                half = len(idx) // 2
-                if half < 1:
-                    break
-                cur[idx[half:]] = int(np.max(cur)) + 1
-            else:
-                cur[idx[sub == 1]] = int(np.max(cur)) + 1
-        best_labels = cur
-    _, inv = np.unique(best_labels, return_inverse=True)
-    return inv.astype(np.int64), post_action, best_res, raw_k
+    graphs = build_graphs_from_embedding(Z, seed, k)
+    return {name: graphs[name] for name in ("G1_global_avg", "G5_umap_fuzzy")}
 
 
 def tile_purity(y, cell_tile):
@@ -430,12 +276,12 @@ def run_sample(task):
     ) = task
     out_root = Path(out_root_str)
     tag = f"max{max_npts}_min{min_npts}"
-    sample_out = out_root / "per_sample" / f"{sample}_{tag}.tsv"
+    sample_out = out_root / "per_sample_g5_strict" / f"{sample}_{tag}.tsv"
     if sample_out.exists():
         return pd.read_table(sample_out)
 
     a = ad.read_h5ad(path_str)
-    hv = a.var["highly_variable"].values.astype(bool)
+    hv = feature_mask(a)
     Xm = a.X[:, hv]
     x = np.asarray(
         Xm.toarray() if sparse.issparse(Xm) else Xm, dtype=np.float64, order="C"
@@ -608,16 +454,7 @@ def run_sample(task):
         # GMM & k-means on tiles (clamped if n_tiles < k_target)
         k_eff = min(k_target, n_tiles)
         tc0 = time.perf_counter()
-        if k_eff >= 2:
-            pt_gmm = GaussianMixture(
-                n_components=k_eff,
-                covariance_type="diag",
-                n_init=5,
-                reg_covar=1e-5,
-                random_state=int(seed),
-            ).fit_predict(tile_pcs)
-        else:
-            pt_gmm = np.zeros(n_tiles, dtype=np.int64)
+        pt_gmm = oracle_labels(tile_pcs, k_eff, seed, "gmm_oracle_k")
         tc_gmm = time.perf_counter() - tc0
         mg = metrics(y, pt_gmm[cell_tile], edges, comp)
         rows.append(
@@ -645,12 +482,7 @@ def run_sample(task):
         )
 
         tc0 = time.perf_counter()
-        if k_eff >= 2:
-            pt_km = KMeans(
-                n_clusters=k_eff, n_init=15, random_state=int(seed)
-            ).fit_predict(tile_pcs)
-        else:
-            pt_km = np.zeros(n_tiles, dtype=np.int64)
+        pt_km = oracle_labels(tile_pcs, k_eff, seed, "kmeans_oracle_k")
         tc_km = time.perf_counter() - tc0
         mk = metrics(y, pt_km[cell_tile], edges, comp)
         rows.append(

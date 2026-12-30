@@ -1,5 +1,7 @@
 protocol_version: "realm_v1"
-date_frozen: "2026-12-07"
+preprocessing_date: "2026-12-07"
+evaluation_protocol: "g5-strict"
+date_frozen: "2026-12-30"
 random_seeds: [11, 19, 29, 41, 53]
 
 preprocessing:
@@ -17,10 +19,11 @@ preprocessing:
 
 graph_support:
   spatial:
-    k_spatial: 6
+    k_spatial: "auto"
     k_expression: 15
     support_mode: "union_symmetric_positive"
-    omega_default: 0.5
+    omega_default: "auto"
+    lam_default: "auto"
   scrna:
     k_spatial: 0
     k_expression: 15
@@ -32,11 +35,29 @@ clustering_heads:
     method: "leiden"
     n_neighbors: 15
     resolution_grid: [0.2, 0.4, 0.6, 0.8, 1.0, 1.2]
-    selection_criterion: "silhouette_on_embedding_unsupervised"
-  upper_bound_oracle_k:
-    method: "gmm_full_or_diag_fallback"
+    selection_criterion: "cosine_silhouette"
+    max_silhouette_samples: 2000
+  target_k:
+    method: "leiden"
+  kmeans_oracle_k:
+    method: "kmeans"
+    n_init: 15
+  gmm_oracle_k:
+    method: "gmm"
     covariance_type: "diag"
     n_init: 5
+
+frozen_replay:
+  sections: 26
+  seeds_per_section: 5
+  cohorts_for_ranking: [DLPFC_noncal, HER2st, STARmap, MouseBrain, Melanoma, XeniumROI]
+  heads: [auto_leiden, exact_leiden, gmm_oracle_k, kmeans_oracle_k]
+  metrics: [macro, ari, nmi]
+  aggregation_order: [seed, section, donor, cohort]
+  whole_slide_seeds: [11, 19, 29]
+  update_budgets: [0, 1, 2, 3, 5, 7, 15, 30]
+  sensitivity_configurations: 13
+  spatial_folds: [grid, quadrants]
 
 metrics:
   primary_spatial:
@@ -65,7 +86,7 @@ metrics:
     - "mcr2_eps2"
   mcr2_eps2: 0.5
   thin_domain_fraction_threshold: 0.12
-  bootstrap_resamples: 2000
+  bootstrap_resamples: 20000
   bootstrap_unit: "donor_or_independent_slice"
 
 tiers:

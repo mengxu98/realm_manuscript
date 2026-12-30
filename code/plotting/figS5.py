@@ -77,7 +77,7 @@ def build_fig_s9(res_root: Path, out_dir: Path) -> None:
                 "seqfish",
                 "auto_leiden",
                 "seqFISH Auto Leiden (19,416 cells)",
-                (0.27, 0.48),
+                (0.27, 0.52),
                 (0.28, 0.61),
             ),
         ]

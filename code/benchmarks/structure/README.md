@@ -13,8 +13,8 @@ python -B code/benchmarks/structure/figure.py
 
 汇总前检查 880 个既有自动聚类结果和匹配簇数的供体均值。输出 `results/structure/{pairs,donors,summary}.tsv` 及 `figures/structure/structure.{pdf,png}`。先匹配切片和种子，在每次运行内平均分区对后依次平均种子、切片和供体。以 7141 为种子进行 20,000 次供体配对自助抽样。图中各行独立配对。表 S6 的 other 为 Initial，right 为初始，left 为迭代后。误切和漏切按比例存储。规则 path 的 right 为最终状态选择，left 为八轮平均轮廓系数选择。后者仅改变 4/80 次选择，保留为探索性分析。
 
-## 从嵌入及输入重放
+## 历史数据来源
 
-在新空目录中放入 scan.py、paired.py、run.sh 和 paired.sh，依次执行 `bash run.sh` 和 `bash paired.sh`。沿用 final_validation 运行说明中已有的环境和编译产物。设置 REALM_REGION 指向含 confirm/cache、confirm/scores 和 score.py 的区域分析快照，REALM_FINAL 指向含 refs、benchmark.py、experimental.py 和编译产物的定稿分析快照，REALM_ROOT 指向分析代码根目录，REALM_PYTHON 指向解释器。默认路径见两个入口。每个入口同时使用至多 8 个进程。不要在已完成的目录内重跑或混用分片。
+早期拟合流程依赖已停用的实验实现和当时的缓存。历史脚本可在分析仓库的 `81351b8` 快照中查阅，单独检出该版本无法还原全部依赖。当前复现入口见[仓库说明](../../../README.md)。
 
 scan.tsv 包含 10,560 行，初末状态来自区域分析快照，GraphPCA、PCA 及 BANKSY 沿用原参考设置。首轮扫描的五种消融使用单线程 BLAS，部分分区随线程配置改变。为复现原配置，paired.tsv 的 5,760 行包含同为双线程 BLAS、双线程 OpenMP 的完整模型和五种消融。所有消融比较均来自该表内部，参照模型也使用这一表中的 full。其余比较使用 scan.tsv。旧的单线程消融行保留用于数值核验。结果表按实际产生的分区匹配，不能将不同对照的 REALM 均值直接互减。

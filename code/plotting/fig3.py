@@ -1,20 +1,19 @@
 import os
-from collections import defaultdict
 import json
 import math
 import sys
 import tempfile
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict
 import matplotlib.patches as patches
 import matplotlib.pyplot as plt
 from matplotlib.ticker import NullFormatter
 import numpy as np
-from scipy.optimize import linear_sum_assignment
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "code" / "functions"))
 
+from partitions import PartitionMaps, STAR, WS
 from thisplot import (
     PdfPanel,
     assemble_pdf_figure,
@@ -34,7 +33,6 @@ from style import (
     NAVY,
     ORANGE,
     PBMC_UMAP_PAL,
-    PURPLE,
     RED,
     TEAL,
     lineage_group,
@@ -46,75 +44,23 @@ from style import (
 )
 
 
-def _hungarian_align(y_true: np.ndarray, y_pred: np.ndarray) -> np.ndarray:
-    ut, up = np.unique(y_true), np.unique(y_pred)
-    cm = np.zeros((len(ut), len(up)), dtype=np.int64)
-    for i, t in enumerate(ut):
-        mt = y_true == t
-        for j, p in enumerate(up):
-            cm[i, j] = int(np.sum(mt & (y_pred == p)))
-    r, c = linear_sum_assignment(-cm)
-    lut = {int(up[j]): int(ut[i]) for i, j in zip(r, c)}
-    return np.array([lut.get(int(p), int(p)) for p in y_pred], dtype=np.int64)
-
-
-def _xenium_ws_palette() -> List[str]:
-    return [
-        "#2177B8",
-        "#6BAED6",
-        "#1B9E77",
-        "#D95F02",
-        "#E7298A",
-        "#7570B3",
-        "#A6CEE3",
-        "#C0392B",
-        "#CAB2D6",
-        "#E6AB02",
-        "#A6761D",
-        "#FDBF6F",
-        "#66A61E",
-        "#00A087",
-        "#B15928",
-        "#FF7F00",
-        "#B2BEC3",
-    ]
-
-
 def build_fig3(res_root: Path, out_dir: Path) -> None:
-    sp_dir = res_root / "spatial_benchmark"
-    mech_dir = res_root / "mechanism_biology"
-    sc_dir = res_root / "scrna_crossspecies"
+    maps = PartitionMaps(res_root)
     ws_dir = res_root / "wholeslide_scaling"
     benchmark_dir = res_root / "benchmark_runs"
     tess_dir = res_root / "tessera_comparison"
     u_dir = res_root / "unified_g5"
 
-    df26 = read_tsv(u_dir / "unified_26sections_all_methods_g5.tsv")
+    df26 = read_tsv(maps.path / "scores.tsv")
     sc_g5 = read_tsv(u_dir / "part2_scrna_g5.tsv")
     ws_g5 = read_tsv(u_dir / "part2_wholeslide_xenium_g5.tsv")
+    baseline_times = read_tsv(res_root / "g5_validation/historical_baseline_times.tsv")
     tess_ws = read_tsv(tess_dir / "tessera_wholeslide_xenium.tsv")
-    npz_st = np.load(sp_dir / "STAGATE_Official_all_viz.npz")
-    npz_cpu = np.load(mech_dir / "phase5_bio_viz_bundle.npz")
-    meta_cpu = json.loads((mech_dir / "phase5_bio_viz_meta.json").read_text())
-    npz_u = np.load(u_dir / "viz_fig3_fig4_maps.npz")
-    meta_u = json.loads((u_dir / "viz_fig3_fig4_meta.json").read_text())
-
-    pb_npz = np.load(sc_dir / "pbmc3k_scrna_umap.npz")
-    pb_meta = json.loads((sc_dir / "pbmc3k_scrna_meta.json").read_text())
     sc_all_npz = np.load(benchmark_dir / "scrna_all_umaps.npz")
     sc_all_meta = json.loads((benchmark_dir / "scrna_all_umaps_meta.json").read_text())
-    ws_rows_old = read_tsv(ws_dir / "xenium_wholeslide_raw.tsv")
     cpp_sc = read_tsv(ws_dir / "realm_scaling.tsv")
     cpp_ws = read_tsv(ws_dir / "realm_wholeslide.tsv")
     st_ws = json.loads((ws_dir / "ws_probe_STAGATE_Official.json").read_text())
-
-    gal_npz = np.load(benchmark_dir / "gallery_spatial.npz")
-    gal_meta = json.loads((benchmark_dir / "gallery_spatial_meta.json").read_text())
-    ws_r1_rm_npz = np.load(u_dir / "viz_Xenium_Rep1_WS__REALM.npz")
-    ws_r1_in_npz = np.load(u_dir / "viz_Xenium_Rep1_WS__Initial.npz")
-    ws_r1_bk_npz = np.load(u_dir / "viz_Xenium_Rep1_WS__BANKSY_0.2.npz")
-    st_cpu_au = np.load(u_dir / "viz_fig4e_starmap_cpu_auto_g5.npz")
-    st_gpu_au = np.load(u_dir / "viz_fig4e_starmap_gpu_auto_g5.npz")
 
     def _sc_mean(ds: str, meth: str, proto: str, col: str) -> float:
         vals = [
@@ -403,7 +349,7 @@ def build_fig3(res_root: Path, out_dir: Path) -> None:
 
         ws_au: Dict[str, float] = {}
         ws_km: Dict[str, float] = {}
-        for m in ("REALM", "BANKSY_0.2", "PCA", "GraphPCA", "CellCharter"):
+        for m in ("REALM", "BANKSY_0.2", "PCA", "GraphPCA", "CellCharter", "Tessera"):
             s_au = [
                 float(
                     np.mean(
@@ -434,20 +380,6 @@ def build_fig3(res_root: Path, out_dir: Path) -> None:
             ]
             ws_au[m] = float(np.mean(s_au))
             ws_km[m] = float(np.mean(s_km))
-        ws_au["Tessera"] = float(
-            np.mean(
-                [
-                    float(r["macro"])
-                    for r in tess_ws
-                    if r["protocol"] == "auto_leiden" and r["graph"] == "G5_umap_fuzzy"
-                ]
-            )
-        )
-        ws_km["Tessera"] = float(
-            np.mean(
-                [float(r["ari"]) for r in tess_ws if r["protocol"] == "kmeans_oracle_k"]
-            )
-        )
         ws_km["STAGATE"] = float(st_ws["heads"]["kmeans_oracle_k"]["ari"])
 
         m_ord = [
@@ -507,7 +439,7 @@ def build_fig3(res_root: Path, out_dir: Path) -> None:
             )
         ax1.axvline(0.0, color=AXIS_COLOR, linewidth=0.55, zorder=4)
         ax1.set_yticks(y_st)
-        ax1.set_yticklabels(m_lbl, fontsize=5.15)
+        ax1.set_yticklabels([label.rstrip("*") for label in m_lbl], fontsize=5.15)
         ax1.get_yticklabels()[0].set_fontweight("bold")
         ax1.get_yticklabels()[0].set_color(BLUE_MAIN)
         ax1.set_xlim(0.0, 0.78)
@@ -542,7 +474,7 @@ def build_fig3(res_root: Path, out_dir: Path) -> None:
                 ax2.text(
                     0.225,
                     yi,
-                    "Dense est. >200 GiB",
+                    "Not evaluated",
                     ha="center",
                     va="center",
                     fontsize=5.1,
@@ -618,107 +550,27 @@ def build_fig3(res_root: Path, out_dir: Path) -> None:
         )
         p_e_ws = save_panel(fig, tmp / "f4e_ws.pdf")
 
-        extra_pal = [
-            "#CBD5E1",
-            "#A8C6DC",
-            "#E2C2A8",
-            "#B7D8C5",
-            "#D6C0D8",
-            "#E5D4A1",
-            "#B0BEC5",
-        ]
-
-        def _align_auto_colors(
-            yt: np.ndarray, yp: np.ndarray, pal: List[str]
-        ) -> List[str]:
-            _, p = np.unique(yp, return_inverse=True)
-            nt, np_ = int(yt.max()) + 1, int(p.max()) + 1
-            cm = np.zeros((nt, np_), dtype=np.int64)
-            np.add.at(cm, (yt, p), 1)
-            ci, ri = linear_sum_assignment(-cm.T)
-            lut = {
-                int(c): pal[int(r) % len(pal)] for c, r in zip(ci, ri) if cm[r, c] > 0
-            }
-            ei = 0
-            for c in range(np_):
-                if c not in lut:
-                    lut[c] = extra_pal[ei % len(extra_pal)]
-                    ei += 1
-            return [lut[int(v)] for v in p]
-
         fig, axes = plt.subplots(
             4, 1, figsize=(1.86, 2.42), gridspec_kw={"hspace": 0.44}
         )
-        c_st = npz_u["STARmap__coords"]
-        yt_st = npz_u["STARmap__y_true"]
-        dom_st = meta_u["STARmap__domains"]
-        gp_vals = [
-            float(r["macro"])
-            for r in df26
-            if r["cohort"] == "STARmap"
-            and r["method"] == "GraphPCA"
-            and r["protocol"] == "auto_leiden"
-        ]
-        bk_vals = [
-            float(r["macro"])
-            for r in df26
-            if r["cohort"] == "STARmap"
-            and r["method"] == "BANKSY_0.2"
-            and r["protocol"] == "auto_leiden"
-        ]
-        rm_vals = [
-            float(r["macro"])
-            for r in df26
-            if r["cohort"] == "STARmap"
-            and r["method"] == "REALM"
-            and r["protocol"] == "auto_leiden"
-        ]
-        st_pal = [
-            "#1B9E77",
-            "#D95F02",
-            "#7570B3",
-            "#E7298A",
-            "#66A61E",
-            "#E6AB02",
-            "#2177B8",
-        ]
-        for idx, (pt_cols, ttl, is_blue, is_gt) in enumerate(
+        dom_st = maps.domains(STAR)
+        st_pal = maps.colors(STAR)
+        for idx, (method, label) in enumerate(
             [
-                (
-                    [st_pal[int(v) % len(st_pal)] for v in yt_st],
-                    "Ground Truth (STARmap, 7 layers)",
-                    False,
-                    True,
-                ),
-                (
-                    _align_auto_colors(
-                        yt_st, st_cpu_au["STARmap__GraphPCA__auto_pred"], st_pal
-                    ),
-                    f"GraphPCA (Auto F1={np.mean(gp_vals):.3f}$\\pm${np.std(gp_vals, ddof=1):.3f})",
-                    False,
-                    False,
-                ),
-                (
-                    _align_auto_colors(
-                        yt_st, st_cpu_au["STARmap__BANKSY_0.2__auto_pred"], st_pal
-                    ),
-                    f"BANKSY 0.2 (Auto F1={np.mean(bk_vals):.3f}$\\pm${np.std(bk_vals, ddof=1):.3f})",
-                    False,
-                    False,
-                ),
-                (
-                    _align_auto_colors(
-                        yt_st, st_cpu_au["STARmap__REALM__auto_pred"], st_pal
-                    ),
-                    f"REALM (Auto F1={np.mean(rm_vals):.3f}$\\pm${np.std(rm_vals, ddof=1):.3f})",
-                    True,
-                    False,
-                ),
+                ("GT", "Ground Truth (STARmap, 7 layers)"),
+                ("GraphPCA", "GraphPCA"),
+                ("BANKSY_0.2", "BANKSY 0.2"),
+                ("REALM", "REALM"),
             ]
         ):
             ax_s = axes[idx]
-            ax_s.scatter(
-                c_st[:, 0], c_st[:, 1], c=pt_cols, s=1.8, linewidths=0, rasterized=True
+            result = maps.draw(ax_s, STAR, "auto_leiden", method, 1.8)
+            is_gt = method == "GT"
+            is_blue = method == "REALM"
+            ttl = (
+                label
+                if is_gt
+                else f"{label} (Auto F1={result.macro:.3f}, K={int(result.k)})"
             )
             ax_s.set_aspect("equal", adjustable="box")
             ax_s.set_xticks([])
@@ -749,7 +601,7 @@ def build_fig3(res_root: Path, out_dir: Path) -> None:
                 [0],
                 marker="o",
                 color="w",
-                markerfacecolor=st_pal[i % len(st_pal)],
+                markerfacecolor=st_pal[i],
                 markersize=2.7,
                 label=dom_st[i],
             )
@@ -878,10 +730,9 @@ def build_fig3(res_root: Path, out_dir: Path) -> None:
                 np.mean(
                     [
                         float(r["embed_s"])
-                        for r in ws_g5
+                        for r in baseline_times
                         if r["slide"] == "Xenium_Rep1_WS"
                         and r["method"] == fm
-                        and r["protocol"] == "auto_leiden"
                     ]
                 )
             )
@@ -960,15 +811,10 @@ def build_fig3(res_root: Path, out_dir: Path) -> None:
         )
         p_f = save_panel(fig, tmp / "f4f.pdf")
 
-        ws_c = gal_npz["xenium_rep1_ws__coords"]
-        ws_gt = gal_npz["xenium_rep1_ws__y_true"]
-        ws_gp = _hungarian_align(ws_gt, gal_npz["xenium_rep1_ws__GraphPCA__kmeans"])
-        ws_bk = _hungarian_align(ws_gt, ws_r1_bk_npz["kmeans"])
-        ws_in = _hungarian_align(ws_gt, ws_r1_in_npz["kmeans"])
-        ws_rm = _hungarian_align(ws_gt, ws_r1_rm_npz["kmeans"])
-        ws_doms = gal_meta["xenium_rep1_ws__domains"]
-        ws_pal = _xenium_ws_palette()
-        roi_c = gal_npz["xenium_rep1_roi__coords"]
+        ws_c = maps.coords(WS)
+        ws_doms = maps.domains(WS)
+        ws_pal = maps.colors(WS)
+        roi_c = maps.coords("xenium_rep1_roi")
         rx0, rx1 = float(roi_c[:, 0].min()), float(roi_c[:, 0].max())
         ry0, ry1 = float(roi_c[:, 1].min()), float(roi_c[:, 1].max())
         zoom_mask = (
@@ -977,23 +823,6 @@ def build_fig3(res_root: Path, out_dir: Path) -> None:
             & (ws_c[:, 1] >= ry0)
             & (ws_c[:, 1] <= ry1)
         )
-
-        def _r1_km(meth: str) -> tuple[float, float]:
-            sub = [
-                r
-                for r in ws_g5
-                if r["slide"] == "Xenium_Rep1_WS"
-                and r["method"] == meth
-                and r["protocol"] == "kmeans_oracle_k"
-            ]
-            return float(np.mean([float(r["macro"]) for r in sub])), float(
-                np.mean([float(r["ari"]) for r in sub])
-            )
-
-        r1_gp_f1, r1_gp_ari = _r1_km("GraphPCA")
-        r1_bk_f1, r1_bk_ari = _r1_km("BANKSY_0.2")
-        r1_in_f1, r1_in_ari = _r1_km("Initial")
-        r1_rm_f1, r1_rm_ari = _r1_km("REALM")
 
         fig, axes = plt.subplots(
             1,
@@ -1005,47 +834,30 @@ def build_fig3(res_root: Path, out_dir: Path) -> None:
             },
         )
         panels_ws = [
-            (ws_c, ws_gt, "Rep1 GT\n(158k, $K$=17)", False, True),
-            (
-                ws_c,
-                ws_gp,
-                f"GraphPCA\nF1={r1_gp_f1:.2f}, ARI={r1_gp_ari:.2f}",
-                False,
-                False,
-            ),
-            (
-                ws_c,
-                ws_bk,
-                f"BANKSY 0.2\nF1={r1_bk_f1:.2f}, ARI={r1_bk_ari:.2f}",
-                False,
-                False,
-            ),
-            (
-                ws_c,
-                ws_in,
-                f"Initial (ablation)\nF1={r1_in_f1:.2f}, ARI={r1_in_ari:.2f}",
-                False,
-                False,
-            ),
-            (
-                ws_c,
-                ws_rm,
-                f"REALM ({ws_t1:.0f} s)\nF1={r1_rm_f1:.2f}, ARI={r1_rm_ari:.2f}",
-                True,
-                True,
-            ),
-            (ws_c[zoom_mask], ws_rm[zoom_mask], "ROI zoom\n(REALM)", True, False),
+            ("GT", "Rep1 GT (158k)\n$k$-means, $K$=17"),
+            ("GraphPCA", "GraphPCA"),
+            ("BANKSY_0.2", "BANKSY 0.2"),
+            ("Initial", "Initial (ablation)"),
+            ("REALM", "REALM"),
+            ("REALM", f"REALM zoom\n({zoom_mask.sum():,} cells)"),
         ]
-        for idx, (pts_xy, lbls, ttl, is_blue, draw_box) in enumerate(panels_ws):
+        for idx, (method, label) in enumerate(panels_ws):
             ax_w = axes[idx]
-            pt_s = 0.055 if idx < 5 else 0.58
-            ax_w.scatter(
-                pts_xy[:, 0],
-                pts_xy[:, 1],
-                c=[ws_pal[int(v) % len(ws_pal)] for v in lbls],
-                s=pt_s,
-                linewidths=0,
-                rasterized=True,
+            is_blue = method == "REALM"
+            draw_box = idx in (0, 4)
+            zoom = idx == 5
+            result = maps.draw(
+                ax_w,
+                WS,
+                "kmeans_oracle_k",
+                method,
+                0.58 if zoom else 0.055,
+                mask=zoom_mask if zoom else None,
+            )
+            ttl = (
+                label
+                if result is None or zoom
+                else f"{label}\nF1={result.macro:.3f}, ARI={result.ari:.3f}"
             )
             if draw_box:
                 rect = patches.Rectangle(
@@ -1104,7 +916,7 @@ def build_fig3(res_root: Path, out_dir: Path) -> None:
                 [0],
                 marker="o",
                 color="w",
-                markerfacecolor=ws_pal[i % len(ws_pal)],
+                markerfacecolor=ws_pal[i],
                 markersize=2.7,
                 label=ws_short[i],
             )

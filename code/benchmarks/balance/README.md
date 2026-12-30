@@ -10,18 +10,8 @@
 - `external.tsv` 包含九种表示、两种聚类方式、五个种子和十二张切片。auto 是各自自动选择分辨率的 Leiden。common 使用原 REALM 自动选出的簇数，所有表示采用 15 次初始化的 k 均值。每个分区都与相同簇数的坐标 k 均值比较。cut 是所有空间边中跨簇边的比例，独立队列没有分区真值。
 - `history_changes`、`external_changes` 和 `paired_runs` 记录相应方法减去原 REALM 的差值。gain_marker、gain_image 为各自相对于相同簇数坐标聚类的增益。每个对照单独配对。
 
-## 从上游输入重放
+## 历史数据来源
 
-使用 [定稿分析](../final_validation/README.md) 的环境与快照。在独立空目录运行，勿复用已有分片。将本目录程序复制到新空目录，核对 run.sh 的环境变量和上一轮路径。history.py 读取原 confirm/cache，external.py 使用已编译的求解器、GraphPCA 与 Banksy 1.9.1。prepare.py 需要 Pillow。原始文件和图像均只留在分析端。
+早期拟合流程依赖已停用的实验实现和当时的缓存。历史脚本可在分析仓库的 `81351b8` 快照中查阅，单独检出该版本无法还原全部依赖。当前复现入口见[仓库说明](../../../README.md)。
 
-```sh
-mkdir scc
-curl -fLsS --retry 2 -o scc/GSE144240_RAW.tar https://ftp.ncbi.nlm.nih.gov/geo/series/GSE144nnn/GSE144240/suppl/GSE144240_RAW.tar
-tar -C scc -xf scc/GSE144240_RAW.tar --wildcards '*.tsv.gz'
-bash run.sh history
-bash run.sh prepare
-bash run.sh external
-python3 -B verify.py
-```
-
-对照 scc 目录中的坐标叠加预览核对配准。verify.py 从每个原始分区独立重算两类预测结果。将 history.tsv、prepare.tsv、external.tsv 校验并导入分析副本的 results/balance 后再汇总。不同计算库、线程和近邻并列次序可能改变分区。
+保留 `prepare.py` 供整理原始输入，`verify.py` 可在已有历史分区与对应输入的副本中复核预测得分。

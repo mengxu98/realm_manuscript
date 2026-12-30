@@ -98,7 +98,7 @@ def summarize_all(uni_dir: Path, out_dir: Path) -> None:
 
     def _resolve_aux(rel: str) -> Path:
         cand = res_root / rel
-        return cand if cand.exists() else ROOT / "results" / rel
+        return cand
 
     ext_frames = [
         _load_ext_g5(

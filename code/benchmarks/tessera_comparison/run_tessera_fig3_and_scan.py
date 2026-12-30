@@ -13,29 +13,26 @@ import sys
 import warnings
 
 import anndata as ad
-import igraph as ig
-import leidenalg
 import numpy as np
 import pandas as pd
 from scipy import sparse
 from scipy.optimize import linear_sum_assignment
 from scipy.spatial import cKDTree
 from scipy.special import entr
-from sklearn.cluster import AgglomerativeClustering, KMeans
 from sklearn.decomposition import PCA
 from sklearn.metrics import (
     adjusted_rand_score,
     normalized_mutual_info_score,
     silhouette_score,
 )
-from sklearn.mixture import GaussianMixture
-from sklearn.neighbors import NearestNeighbors
-from run_tessera_benchmark import build_graphs_g1_g5
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from check_environment import feature_mask
+from g5_protocol import SCAN_GRID, fuzzy_graph, partition, predict
 
 warnings.filterwarnings("ignore")
 
 SEEDS = (11, 19, 29, 41, 53)
-SCAN_GRID = (0.05, 0.10, 0.15, 0.20, 0.30, 0.40, 0.60, 0.80, 1.0, 1.20, 1.50, 2.0)
 
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parents[2]
@@ -127,89 +124,6 @@ def hungarian_align(y, p):
     return out
 
 
-def build_g1_igraph(Z, k=15):
-    Z = np.asarray(Z, dtype=np.float64)
-    n = Z.shape[0]
-    k_eff = min(int(k), max(2, n - 1))
-    nn = NearestNeighbors(n_neighbors=k_eff + 1, metric="euclidean").fit(Z)
-    dists, indices = nn.kneighbors(Z)
-    sigma = float(np.median(dists[:, 1:])) + 1e-12
-    ew = {}
-    for i in range(n):
-        for pos in range(1, k_eff + 1):
-            j = int(indices[i, pos])
-            if i == j:
-                continue
-            w = float(np.exp(-((dists[i, pos] / sigma) ** 2)))
-            key = (i, j) if i < j else (j, i)
-            ew[key] = 0.5 * (ew[key] + w) if key in ew else w
-    edges = list(ew.keys())
-    g = ig.Graph(n=n, edges=edges, directed=False)
-    g.es["weight"] = [ew[e] for e in edges]
-    return g
-
-
-def leiden_exact_k(g, Z_ref, k_target, seed):
-    Z_arr = np.asarray(Z_ref, dtype=np.float64)
-    n = Z_arr.shape[0]
-    target_k = min(int(k_target), n)
-    lo_log, hi_log = -5.0, 1.0
-    best_labels = np.zeros(n, dtype=np.int64)
-    best_diff = 10**9
-    for _ in range(24):
-        mid_log = 0.5 * (lo_log + hi_log)
-        mid = float(10.0**mid_log)
-        part = leidenalg.find_partition(
-            g,
-            leidenalg.RBConfigurationVertexPartition,
-            weights="weight",
-            resolution_parameter=mid,
-            seed=int(seed),
-        )
-        cand = np.asarray(part.membership, dtype=np.int64)
-        k_found = int(len(np.unique(cand)))
-        diff = abs(k_found - target_k)
-        if diff < best_diff or (
-            diff == best_diff
-            and k_found >= target_k
-            and int(len(np.unique(best_labels))) < target_k
-        ):
-            best_diff = diff
-            best_labels = cand
-        if k_found == target_k:
-            break
-        if k_found < target_k:
-            lo_log = mid_log
-        else:
-            hi_log = mid_log
-    uniq = np.unique(best_labels)
-    if len(uniq) > target_k:
-        centroids = np.vstack([np.mean(Z_arr[best_labels == u], axis=0) for u in uniq])
-        agg = AgglomerativeClustering(n_clusters=target_k, linkage="ward").fit_predict(
-            centroids
-        )
-        remap = {int(u): int(agg[i]) for i, u in enumerate(uniq)}
-        best_labels = np.array([remap[int(v)] for v in best_labels], dtype=np.int64)
-    elif len(uniq) < target_k:
-        cur = best_labels.copy()
-        while len(np.unique(cur)) < target_k:
-            vals, cnts = np.unique(cur, return_counts=True)
-            largest = vals[int(np.argmax(cnts))]
-            idx = np.where(cur == largest)[0]
-            if len(idx) < 2:
-                break
-            sub = KMeans(n_clusters=2, n_init=10, random_state=int(seed)).fit_predict(
-                Z_arr[idx]
-            )
-            if np.all(sub == sub[0]):
-                cur[idx[len(idx) // 2 :]] = int(np.max(cur)) + 1
-            else:
-                cur[idx[sub == 1]] = int(np.max(cur)) + 1
-        best_labels = cur
-    _, inv = np.unique(best_labels, return_inverse=True)
-    return inv.astype(np.int64)
-
-
 def run_tessera_r(xy, pcs, seed, work_dir, max_npts=50, min_npts=5):
     work_dir.mkdir(parents=True, exist_ok=True)
     np.savetxt(work_dir / "coords.tsv", xy, fmt="%.10g")
@@ -256,7 +170,7 @@ def process_scan_sample(task):
     sample, donor, path_str, out_root_str = task
     out_root = Path(out_root_str)
     a = ad.read_h5ad(path_str)
-    hv = a.var["highly_variable"].values.astype(bool)
+    hv = feature_mask(a)
     Xm = a.X[:, hv]
     x = np.asarray(
         Xm.toarray() if sparse.issparse(Xm) else Xm, dtype=np.float64, order="C"
@@ -272,7 +186,7 @@ def process_scan_sample(task):
         cell_tile, tile_pcs = run_tessera_r(
             xy, pcs, seed, out_root / "work_scan" / f"{sample}_s{seed}"
         )
-        g = build_graphs_g1_g5(tile_pcs, seed=seed, k=15)["G5_umap_fuzzy"]
+        g = fuzzy_graph(tile_pcs, seed=seed)
         n_t = len(tile_pcs)
         sub = (
             np.random.default_rng(int(seed)).choice(n_t, 2000, replace=False)
@@ -280,14 +194,7 @@ def process_scan_sample(task):
             else np.arange(n_t)
         )
         for res in SCAN_GRID:
-            part = leidenalg.find_partition(
-                g,
-                leidenalg.RBConfigurationVertexPartition,
-                weights="weight",
-                resolution_parameter=float(res),
-                seed=int(seed),
-            )
-            pt = np.asarray(part.membership, dtype=np.int64)
+            pt = partition(g, res, seed)
             nu = len(np.unique(pt[sub]))
             sil = (
                 float(silhouette_score(tile_pcs[sub], pt[sub], metric="cosine"))
@@ -327,7 +234,7 @@ def export_fig3_viz(out_root: Path):
     meta = {}
     for tag, path_str, head in fig3_specs:
         a = ad.read_h5ad(path_str)
-        hv = a.var["highly_variable"].values.astype(bool)
+        hv = feature_mask(a)
         Xm = a.X[:, hv]
         x = np.asarray(
             Xm.toarray() if sparse.issparse(Xm) else Xm, dtype=np.float64, order="C"
@@ -345,18 +252,9 @@ def export_fig3_viz(out_root: Path):
             cell_tile, tile_pcs = run_tessera_r(
                 xy, pcs, seed, out_root / "work_viz" / f"{tag}_s{seed}"
             )
-            if head == "leiden_exact_k":
-                g = build_graphs_g1_g5(tile_pcs, seed=seed, k=15)["G5_umap_fuzzy"]
-                pt = leiden_exact_k(g, tile_pcs, k_target, seed)
-            else:
-                k_eff = min(k_target, len(tile_pcs))
-                pt = GaussianMixture(
-                    n_components=k_eff,
-                    covariance_type="diag",
-                    n_init=5,
-                    reg_covar=1e-5,
-                    random_state=int(seed),
-                ).fit_predict(tile_pcs)
+            mode = "exact_leiden" if head == "leiden_exact_k" else "gmm_oracle_k"
+            g = fuzzy_graph(tile_pcs, seed=seed) if mode == "exact_leiden" else None
+            pt = predict(tile_pcs, g, mode, seed, k_target)[0]
             p_cell = pt[cell_tile]
             m = metrics_full(y, p_cell, edges, comp)
             seed_preds[seed] = (
