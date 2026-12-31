@@ -145,12 +145,8 @@ def build_fig2(res_root: Path, out_dir: Path) -> None:
         for r_idx, (tag, r_let, r_lbl, pt_sz) in enumerate(rows):
             img_arr, coords, extent = hist_data[tag]
             x0, x1, y1, y0 = extent
-            dom_names = maps.domains(tag)
-            pal = maps.colors(tag)
-            n_d = len(dom_names)
-            fig_h = 0.95 if tag == H1 else 0.90
             fig, axes = plt.subplots(
-                1, 8, figsize=(7.25, fig_h), gridspec_kw={"wspace": 0.024}
+                1, 8, figsize=(7.25, 0.90), gridspec_kw={"wspace": 0.024}
             )
             for c_idx, (m_key, m_title) in enumerate(cols):
                 ax = axes[c_idx]
@@ -209,30 +205,6 @@ def build_fig2(res_root: Path, out_dir: Path) -> None:
                         labelpad=2.5,
                     )
 
-            if tag == H1:
-                fig.subplots_adjust(bottom=0.115)
-                handles = [
-                    plt.Line2D(
-                        [0],
-                        [0],
-                        marker="o",
-                        color="w",
-                        markerfacecolor=pal[i],
-                        markersize=2.9,
-                        label=dom_names[i],
-                    )
-                    for i in range(n_d)
-                ]
-                fig.legend(
-                    handles=handles,
-                    frameon=False,
-                    loc="lower center",
-                    bbox_to_anchor=(0.51, -0.01),
-                    ncol=n_d,
-                    fontsize=5.2,
-                    handletextpad=0.12,
-                    columnspacing=0.50,
-                )
             row_paths.append(save_panel(fig, tmp / f"f3{r_let}.pdf"))
 
         fig = plt.figure(figsize=(3.28, 1.48))

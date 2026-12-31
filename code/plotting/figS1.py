@@ -358,7 +358,7 @@ def build_figs3(res_root: Path, out_dir: Path) -> None:
                     "gmm_oracle_k",
                     "macro",
                     "Donor Macro-F1",
-                    "Non-cal. 10 donors (GMM oracle-K)",
+                    "Non-cal. 10 donors (known-$K$ GMM)",
                 ),
             ],
         ):

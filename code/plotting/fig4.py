@@ -377,7 +377,7 @@ def build_fig4(res_root: Path, out_dir: Path) -> None:
             "Fixed (0.6, 3.5)",
             "Uncoupled ($\\beta$=0)",
             "Edge + basis",
-            "Frozen $P^{(0)}$",
+            "Fixed $P^{(0)}$",
             "Centroid ($r$=0)",
             "REALM (adaptive)",
         ]

@@ -151,8 +151,8 @@ def build_fig_s1(res_root: Path, out_dir: Path) -> None:
         ]
         h_lbl = [
             "Target-$K$\nLeiden",
-            "Oracle\nGMM",
-            "Oracle\n$k$-means",
+            "Known-$K$\nGMM",
+            "Known-$K$\n$k$-means",
             "Auto\nLeiden",
         ]
         cfgs = [
@@ -181,7 +181,7 @@ def build_fig_s1(res_root: Path, out_dir: Path) -> None:
         ax.set_ylim(0.35, 0.55)
         ax.set_yticks([0.35, 0.40, 0.45, 0.50, 0.55])
         ax.set_ylabel("Macro-F1 (calibration mean)")
-        ax.set_title("Historical calibration", pad=6, fontsize=6.9)
+        ax.set_title("Damping calibration", pad=6, fontsize=6.9)
         ax.grid(axis="y", linestyle="-", alpha=0.8)
         ax.set_axisbelow(True)
         ax.legend(

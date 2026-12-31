@@ -105,7 +105,7 @@ def build_figs6(res_root: Path, out_dir: Path) -> None:
             ("vs Fixed ($\\omega$=0.6, $\\lambda$=3.5)", _boot("Fixed_v1"), ORANGE),
             ("vs Uncoupled ($\\beta$=0)", _boot("Uncoupled"), TEAL),
             ("vs No group (edge+basis)", _boot("Edge_basis"), TEAL),
-            ("vs Frozen $P^{(0)}$+affine", _boot("Frozen_P0"), TEAL),
+            ("vs Fixed $P^{(0)}$+affine", _boot("Frozen_P0"), TEAL),
             ("vs Centroid ($r$=0)", _boot("Centroid"), TEAL),
         ]
         yp = np.arange(len(items))[::-1]
